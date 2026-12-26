@@ -1,4 +1,4 @@
-import {street} from './street'
+import { street } from './street'
 import * as T from 'three'
 import {
   paint,
@@ -21,10 +21,10 @@ import {
 
 export function chapter() {
   const root = group(world, 0, 0.562, 0)
-  const detail=group(root)
-  detail.visible=false
+  const detail = group(root)
+  detail.visible = false
   const cards: { o: ReturnType<typeof model>; delay: number }[] = []
-  const destinations: { pos: T.Vector3; light: (t: number) => void; text?: string }[] = []
+  const destinations: { pos: T.Vector3; light: (t: number) => void; text?: string; note?: T.Mesh }[] = []
   const obstacles: { x: number; y: number; r: number }[] = []
   function card(g: T.BufferGeometry, x: number, z: number, h: number, delay: number, yaw = 0) {
     const o = model(root, g, x, 0, z, h)
@@ -155,10 +155,10 @@ export const treeRoutes = [
 ]
 
 const poem = [
-  'Swallows stitch the sky to night.',
   'One loose thread becomes the moon.',
   'A sparrow sleeps beneath the eaves.',
   'The house grows feathers in its dreams.',
+  'Swallows stitch the sky to night.',
   'I fold the miles into a wing.',
   'You leave one window bright.',
 ]
@@ -203,17 +203,36 @@ export function tree(a: Assets) {
       ),
     )
     const letter = paint(512, 210, (c) => {
-      c.fillStyle = '#ffe3a1'
+      const paper = c.createLinearGradient(0, 0, 0, 210)
+      paper.addColorStop(0, '#f8ca80')
+      paper.addColorStop(0.495, '#ffefbb')
+      paper.addColorStop(0.505, '#f5d594')
+      paper.addColorStop(1, '#ffeaba')
+      c.fillStyle = paper
       c.fillRect(0, 0, 512, 210)
-      c.fillStyle = '#5a2716'
+      c.fillStyle = '#451d0e'
       c.textAlign = 'center'
-      c.font = 'italic 34px Georgia'
-      const words = poem[i].split(' '),
-        n = Math.ceil(words.length / 2)
-      c.fillText(words.slice(0, n).join(' '), 256, 95, 290)
-      c.fillText(words.slice(n).join(' '), 256, 139, 279)
+      c.font = 'italic bold 36px Georgia'
+      const words = poem[i].split(' ')
+      const candidates = words
+        .slice(1)
+        .map((_, j) => [words.slice(0, j + 1).join(' '), words.slice(j + 1).join(' ')])
+      const width = (pair: string[]) => Math.max(...pair.map((line) => c.measureText(line).width))
+      const pair = candidates.sort((a, b) => width(a) - width(b))[0]
+      c.font = 'italic bold ' + Math.min(38, (36 * 318) / width(pair)) + 'px Georgia'
+      c.fillText(pair[0], 256, 95, 318)
+      c.fillText(pair[1], 256, 139, 318)
     })
     const leaf = solid(anchor, geo, matte(0xffffff, letter))
+    leaf.material.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      vec2 uv=vMapUv;
+      if(!gl_FrontFacing)uv.x=1.-uv.x;
+      diffuseColor*=texture2D(map,uv);`,
+      )
+    }
     const attachment = [
       [-1.72, 2.94],
       [1.29, 3.63],
@@ -232,6 +251,7 @@ export function tree(a: Assets) {
     destinations.push({
       pos: v(x, y, z + 0.44),
       text: poem[i],
+      note: leaf,
       light(t) {
         leaf.material.emissive.setRGB(t * 0.46, t * 0.21, t * 0.022)
         shine.material.opacity = t * 0.6
@@ -239,6 +259,17 @@ export function tree(a: Assets) {
     })
     return anchor
   })
+  // Secondary boughs fill the open sides of the original silhouette.
+  for (const [n, angle] of [
+    [0, 1.17],
+    [3, -0.98],
+    [4, 1.22],
+    [8, -1.43],
+    [9, -0.94],
+  ]) {
+    const extra = model(page.detail, a['branch' + n], 0, 0, -0.24)
+    extra.rotation.y = angle
+  }
   const animate = page.animate
   page.animate = (pop, time, reduced) => {
     animate(pop, time, reduced)
@@ -328,14 +359,14 @@ export function clocks(a: Assets) {
     const hands = group(pivot, 0, h)
     hands.rotation.x = -0.13
     const short = model(hands, a['Hour' + i], 0, 0, r * 0.225)
-    const long = model(hands, a['Second' + i], 0, 0, r * 0.28)
+    const long = model(hands, a['Second' + i], 0, 0, r * (i === 0 ? 0.35 : 0.28))
     const light = glow(hands, 0, 0, 0.42 * r, r * 3.95, 0xffb132, 0)
     shade(root, x, 0.007, z, r * 2.4, r * 1.69)
     return { x, z, r, h, dial, pivot, short, long, light }
   })
   const gears = [
-    [0.156, 0.51, 0.91, 0.359],
-    [0.596, 0.46, 1.18, 0.287],
+    [-0.25, 0.876, 0.91, 0.359],
+    [0.82, 0.8, 1.18, 0.287],
     [-0.922, 0.11, 0.8, 0.424],
     [1.73, 0.35, 0.97, 0.314],
   ].map(([x, z, y, r], i) => {

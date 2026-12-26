@@ -15,8 +15,8 @@ import {
   disc,
   type Assets,
 } from './art'
-import { camera } from './stage'
-import {courses,glide} from './course'
+import { camera, overlay } from './stage'
+import { courses, glide } from './course'
 import type { Chapter } from './worlds'
 
 const keys = new Set<string>()
@@ -142,18 +142,38 @@ export function flight(a: Assets) {
     last.copy(pos)
   }
   let route3d: ReturnType<typeof glide> | undefined
-  const cache=new WeakMap<Chapter,ReturnType<typeof glide>>()
-  const deliveries:number[]=[]
-  function reset(p: Chapter, route: number[][][], level:number, reduced:boolean) {
-    route3d=undefined
-    if(!reduced&&courses[level]){
-      if(!cache.has(p))cache.set(p,glide(p,courses[level]))
-      route3d=cache.get(p)!
+  const cache = new WeakMap<Chapter, ReturnType<typeof glide>>()
+  const deliveries: number[] = []
+  const startPose = new T.Quaternion()
+  const exitPose = new T.Quaternion().setFromEuler(new T.Euler(-0.22, -Math.PI / 2, -0.38, 'YXZ'))
+  const reading = solid(
+    overlay,
+    new T.BufferGeometry(),
+    new T.MeshBasicMaterial({
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+    }),
+  )
+  reading.visible = false
+  reading.renderOrder = 100
+  reading.castShadow = false
+  reading.frustumCulled = false
+  let readTime = 0
+  function reset(p: Chapter, route: number[][][], level: number, reduced: boolean) {
+    route3d = undefined
+    if (!reduced && courses[level]) {
+      if (!cache.has(p)) cache.set(p, glide(p, courses[level]))
+      route3d = cache.get(p)!
       route3d.reset()
     }
-    deliveries.length=0
-    plane.scale.setScalar(.57);halo.scale.setScalar(1.04)
-    document.getElementById('edge')!.hidden=true
+    deliveries.length = 0
+    reading.visible = false
+    readTime = 0
+    plane.scale.setScalar(0.57)
+    halo.scale.setScalar(1.04)
+    document.getElementById('edge')!.hidden = true
     page = p
     path = route
     pos.set(0.83, 1.47, 2.23)
@@ -161,7 +181,10 @@ export function flight(a: Assets) {
     started = aiming = false
     index = step = lock = flash = shield = bounces = 0
     forward.set(-1, 0.18, -0.04).normalize()
-    for (const t of trail) {t.position.copy(pos);t.visible=false}
+    for (const t of trail) {
+      t.position.copy(pos)
+      t.visible = false
+    }
     target()
   }
   function bump(x: number, y: number, r: number) {
@@ -280,61 +303,128 @@ export function flight(a: Assets) {
     for (const [i, d] of page.destinations.entries())
       d.light(i === index - 1 ? smooth((0.54 - lock) / 0.28) : Number(i < index))
   }
-  function chase(dt:number,time:number,blend:number,active:boolean,onHit:(delivery:boolean,done:boolean,text?:string)=>void){
-    const r=route3d!
-    const dir=(...codes:string[])=>Number(codes.some(c=>keys.has(c)))
-    const steering=new T.Vector2(dir('ArrowRight','KeyD')-dir('ArrowLeft','KeyA'),dir('ArrowUp','KeyW')-dir('ArrowDown','KeyS'))
-    flash-=dt;lock-=dt
-    r.advance(dt,active,steering,aiming?pointer:undefined,(address,done)=>{
-      burst.copy(goal);flash=.46
-      if(address!==undefined){
-        deliveries.push(address);index++;step=0;lock=.54
-      }else step++
-      onHit(address!==undefined,done,address===undefined?undefined:page.destinations[address].text)
+  function chase(
+    dt: number,
+    time: number,
+    blend: number,
+    active: boolean,
+    onHit: (delivery: boolean, done: boolean, text?: string) => void,
+  ) {
+    const r = route3d!
+    const dir = (...codes: string[]) => Number(codes.some((c) => keys.has(c)))
+    const steering = new T.Vector2(
+      dir('ArrowRight', 'KeyD') - dir('ArrowLeft', 'KeyA'),
+      dir('ArrowUp', 'KeyW') - dir('ArrowDown', 'KeyS'),
+    )
+    flash -= dt
+    lock -= dt
+    r.advance(dt, active, steering, aiming ? pointer : undefined, (address, done) => {
+      burst.copy(goal)
+      flash = 0.46
+      if (address !== undefined) {
+        deliveries.push(address)
+        index++
+        step = 0
+        lock = 0.54
+        const note = page.destinations[address].note
+        if (note) {
+          reading.geometry = note.geometry
+          reading.material.map = (note.material as T.MeshStandardMaterial).map
+          readTime = 2.15
+        }
+      } else step++
+      onHit(
+        address !== undefined,
+        done,
+        address === undefined ? undefined : page.destinations[address].text,
+      )
     })
-    pos.copy(r.pos);goal.copy(r.gate.goal);started=r.started; bounces=r.bumps
-    const focus=r.cameraPose(blend,dt)
+    readTime -= dt
+    pos.copy(r.pos)
+    goal.copy(r.gate.goal)
+    started = r.started
+    bounces = r.bumps
+    const focus = r.cameraPose(blend, dt)
+    reading.visible = readTime > 0
+    if (reading.visible) {
+      const appear = smooth((2.15 - readTime) / 0.39),
+        fade = smooth(readTime / 0.32)
+      const height = Math.tan((camera.fov * PI) / 360) * 0.85
+      const width = Math.min(height * camera.aspect * 1.13, height * 0.76)
+      reading.scale.set(width, width, 0.038)
+      reading.position
+        .set(0, height * (0.02 + 0.205 * appear), -0.425)
+        .applyQuaternion(camera.quaternion)
+        .add(camera.position)
+      reading.quaternion.copy(camera.quaternion)
+      reading.rotateX(-0.85 * (1 - appear))
+      reading.rotateZ(0.04 * sin(time * 2))
+      reading.material.opacity = fade * appear
+    }
     rig.position.copy(pos)
-    rig.visible=true
-    plane.scale.setScalar(mix(.57,.195,blend))
-    plane.quaternion.copy(r.rot)
-    halo.material.opacity=r.impact>0?.5:.22;halo.scale.setScalar(.32)
-    mailbox=r.gate.address!==undefined
-    ring.visible=blend>.76&&index<page.destinations.length
-    ring.position.copy(goal);ring.quaternion.copy(camera.quaternion)
-    ring.scale.setScalar((mailbox?.67:.567)+.023*sin(time*3))
-    jewel.visible=!mailbox;mail.visible=mailbox
-    for(const [i,dot] of dots.entries()){
-      const d=r.distance+.22+i*.132+(time*.19)%.132
-      dot.visible=ring.visible&&d<r.gate.d-.19
-      if(!dot.visible)continue
-      dot.position.copy(r.at(d)).lerp(goal,smooth((d-r.gate.d+.86)/.86)*.56)
-      dot.scale.setScalar(.026)
-      dot.material.opacity=.75
+    rig.visible = true
+    rig.rotation.z = 0
+    plane.scale.setScalar(mix(0.57, 0.195, blend))
+    if (!r.started) plane.quaternion.copy(startPose).slerp(r.rot, smooth(blend * 1.5))
+    else plane.quaternion.copy(r.rot)
+    halo.material.opacity = r.impact > 0 ? 0.5 : 0.22
+    halo.scale.setScalar(0.32)
+    mailbox = r.gate.address !== undefined
+    ring.visible = blend > 0.76 && index < page.destinations.length && !reading.visible
+    if (reading.visible) document.getElementById('edge')!.hidden = true
+    ring.position.copy(goal)
+    ring.quaternion.copy(camera.quaternion)
+    ring.scale.setScalar((mailbox ? 0.67 : 0.567) + 0.023 * sin(time * 3))
+    jewel.visible = !mailbox
+    mail.visible = mailbox
+    for (const [i, dot] of dots.entries()) {
+      const d = r.distance + 0.22 + i * 0.132 + ((time * 0.19) % 0.132)
+      dot.visible = ring.visible && d < r.gate.d - 0.19
+      if (!dot.visible) continue
+      dot.position.copy(r.at(d)).lerp(goal, smooth((d - r.gate.d + 0.86) / 0.86) * 0.56)
+      dot.scale.setScalar(0.026)
+      dot.material.opacity = 0.75
     }
-    for(const [i,o] of sparks.entries()){
-      o.visible=flash>0
-      if(!o.visible)continue
-      const u=1-flash/.46,ang=i*2.4,d=(.15+i%5*.024)*Math.sqrt(u)
-      o.position.set(cos(ang)*d,sin(ang)*d+.08*u,(i%3)*.035).applyQuaternion(camera.quaternion).add(burst)
-      o.scale.setScalar(.025);o.material.opacity=1-u
+    for (const [i, o] of sparks.entries()) {
+      o.visible = flash > 0
+      if (!o.visible) continue
+      const u = 1 - flash / 0.46,
+        ang = i * 2.4,
+        d = (0.15 + (i % 5) * 0.024) * Math.sqrt(u)
+      o.position
+        .set(cos(ang) * d, sin(ang) * d + 0.08 * u, (i % 3) * 0.035)
+        .applyQuaternion(camera.quaternion)
+        .add(burst)
+      o.scale.setScalar(0.025)
+      o.material.opacity = 1 - u
     }
-    for(const [i,d] of page.destinations.entries())d.light(deliveries.includes(i)?i===deliveries.at(-1)?smooth((.54-lock)/.28):1:0)
+    for (const [i, d] of page.destinations.entries())
+      d.light(deliveries.includes(i) ? (i === deliveries.at(-1) ? smooth((0.54 - lock) / 0.28) : 1) : 0)
     return focus
   }
   function enter(t: number) {
     rig.visible = true
     rig.position.set(pos.x + 5.8 * (1 - t), pos.y + 2.1 * sin(PI * t), pos.z + 1.48 * (1 - t))
     rig.rotation.z = -0.67 * cos(t * PI) * (1 - t)
+    if (route3d) {
+      rig.position.lerp(route3d.pos, smooth(t))
+      startPose.copy(plane.quaternion)
+    }
   }
   function leave(t: number) {
     rig.position.set(pos.x - 7 * t, pos.y + 2.8 * sin(PI * t * 0.86), pos.z + 2 * t)
-    rig.rotation.z = -0.28 * cos(PI * t)
+    if (route3d) plane.quaternion.slerp(exitPose, smooth(t * 4))
+    rig.rotation.z = -0.28 * cos(PI * t) * smooth(t * 3)
   }
   return {
     reset,
     chase,
-    get chaseRoute(){return route3d},
+    get recipients() {
+      return deliveries
+    },
+    get chaseRoute() {
+      return route3d
+    },
     update,
     enter,
     leave,

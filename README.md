@@ -4,9 +4,11 @@ Fly a red paper plane through a book at bedtime. Light six houses, collect six l
 
 ## Play
 
-Move the mouse, drag or tap with one thumb, or use the arrow keys or WASD. Follow the gold stars to the sealed envelope. The plane handles depth. A bump pushes it back for a moment.
+After each page unfolds, the camera sweeps down behind the plane. Point at the gold rings with the mouse or tap or drag with one thumb. With the arrow keys or WASD, steer left, right, up and down. Follow the gold stars to the sealed envelope. An arrow points to targets around corners.
 
-The moon counts down four minutes of flight. You can still finish after midnight. Click, tap or press a key to enable sound. **M** toggles sound and **R** restarts the book. The game reads the reduced motion setting at startup.
+The plane follows a guided route. You control its height and side-to-side position as it banks through turns. It slows down and waits if you miss a ring. A bump springs you away from the paper.
+
+The moon counts down four minutes of flight. You can still finish after midnight. Click, tap or press a key to enable sound. **M** toggles sound and **R** restarts the book. Turn on reduced motion in your operating system before loading the game for a fixed view of each spread. The original build is tagged `v1-fixed-camera`.
 
 ## Run locally
 
@@ -25,14 +27,18 @@ Add `?debug` to the development URL. Press **1**, **2** or **3** to jump to a ch
 
 ## How it was made
 
-Astra helped build the three original Blender scenes *Paper Town*, *Tree* and *Hours*. This game reuses their geometry and palette, including the library shelves, desk lamp, reader, plane, houses, branches, leaves, clock faces, hands and gears.
+Astra helped build the three original Blender scenes *Paper Town*, *Tree* and *Hours*. This game reuses their geometry and palette, including the library shelves, reader, plane, houses, branches, leaves, clock faces, hands and gears.
 
 The original Blender files and their authoring scripts stay outside this repository. The extracted meshes in `public/` are enough to build and play. With the original files available as `source-scenes/{Paper-Town,Tree,Hours}-wide.blend`, run `blender -b -t 3 -P scripts/extract.py` from the project root to regenerate the meshes. The script opens each scene in memory, cuts triangles at fold lines, simplifies bevels, groups parts around their pivots and packs quantized vertices into compressed files.
 
-The browser builds the book, cover illustration, paper grain, route markers and lighting in Three.js. A vertex shader folds scored panels in opposite directions. Each branch follows its attachment point on the folding trunk. The turning sheet bends in narrow strips around the spine. The game uses a fixed tabletop perspective with automatic depth, small collision zones and independently moving clock hands. A screen pass adds soft focus and light spill. Slow frames reduce resolution and sampling.
+Three.js builds the book, cover illustration, paper grain, route markers and lighting in the browser. The green enamel lamp and brass stem are new lathed meshes. The street details, extra branches and printed pages fill in areas that were hard to see from the original camera. A vertex shader folds scored panels in opposite directions. Each branch follows its attachment point on the folding trunk. The turning sheet bends in narrow strips around the spine. Each chapter has a Catmull–Rom curve through the scenery with delivery targets placed along it. The chase camera samples several positions behind the plane, then moves down or closer to avoid obstacles. The plane and camera use small spheres against triangle meshes indexed with `three-mesh-bvh`. Each moving clock hand has its own transform. After the last delivery the camera pulls back to show the whole page.
+
+A screen pass adds soft focus and light spill. The lit poem leaf is drawn separately so the words stay sharp. Slow frames reduce resolution and sampling.
 
 The sounds are field recordings and Foley. See [ASSETS.md](ASSETS.md) for sources and licences. There is no music.
 
 ## Check the game
 
-With Chrome installed, run `npm test`. Playwright starts a temporary local Vite server and flies all three routes with mouse and touch input. It advances the simulation between inputs, checks the ending and replay controls, and saves desktop and phone frames in the ignored `shots/` directory. The phone run emulates a 390 × 844 viewport in Chrome.
+With Chrome installed, run `npm test`. Playwright starts a temporary local Vite server, advances the simulation between inputs and plays to the ending with mouse, emulated touch, keyboard and reduced-motion keyboard controls. It checks delivery counts, the set of recipients on each chase route, mute, restart and replay.
+
+The test saves 1440 × 900 desktop and 390 × 844 phone captures in the ignored `shots/` directory. Each chapter includes a sequence of 12 flight frames spaced one simulation frame apart at 60 Hz. The phone captures come from Chrome device emulation. These accelerated runs check gameplay and composition. Measure frame rate separately in real time.

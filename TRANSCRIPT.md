@@ -4792,3 +4792,1437 @@ All timing targets passed. The longest delayed-player delivery gap was 8.57 seco
 **Weaknesses:** Assistance is deliberately generous. A stationary player finishes almost as quickly as an imperfect player. Accurate steering saves roughly two to three seconds per chapter. Phone testing used Chrome emulation.
 
 The worktree is clean, all test servers are stopped, and nothing was pushed or deployed.
+
+## Prompt
+
+Round 3 fixed the flow: I repeated the tests in real time and nobody gets stuck. Now make it worth steering, and keep the plane among the paper. The parent agent added one commit (README link and TRANSCRIPT.md); work on top of it, do not edit TRANSCRIPT.md, and tag the current HEAD `v3-flow` first.
+
+1. STEERING MUST MATTER. With the mouse untouched, the game finishes as fast as when someone plays. Keep "nobody gets stuck", but give the player something to do and something to win. Suggested: loose gold stars (or drifting letters) placed off the easy line, reached only by real steering: under an eave, through a gear, between two leaves, round the chimney. Collecting one gives an immediate, delightful response, and each one leaves a visible mark in the world (a fairy light wakes, a lantern lights), so a skilled run ends with a much brighter page. Show the result at the end without a score screen full of text. An untouched mouse should collect almost none; a late, clumsy player about a third; a good player nearly all. Choose a better idea if you have one, but keep it to one idea.
+
+2. LESS EMPTY DARKNESS. In my captures many moments, most of all in the Clocks and the second half of the Town, look out at dark bookshelves with nothing near the plane. Re-route or re-aim so paper scenery fills most of the view most of the time, and the flight threads through things: gears, clock hands, the arch of the tower, branches. When the view does open up, make it a deliberate reveal: the lamp as a moon, the robot leaning in as a giant. In some Clocks frames we see the plain orange backs of clocks filling a third of the screen: give the backs some detail (screws, a winding key, engraved plate) or avoid them.
+
+3. Keep everything that works: the opening, unfold, page turn, delivery timings, 60 fps, phone, keyboard, reduced motion, download size. Extend the automated tests to report stars collected by the untouched, clumsy and good players.
+
+Same limits: local commits only, no deploy, push or posting, no secrets in output, stop servers by captured PID. Finish with a blunt report.
+
+## Astra
+
+I’ll tag the parent’s commit first and leave the transcript untouched. Then I’ll map the empty stretches of flight and prototype collectible stars that light the page when you steer into them.
+
+<details><summary>Ran: exec</summary>
+
+````
+text(load('sh'));await eval(load('sh'))(`git status --short --branch; git log -2 --oneline; git tag v3-flow HEAD && git rev-parse v3-flow; git diff --stat 4d03b67; cat src/course.ts |sed -n '200,355p'; cat src/worlds.ts|head -60; cat src/main.ts|head -150`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`mkdir -p .work/round4; sed -n '110,318p' src/flight.ts; sed -n '140,223p' src/main.ts; cat scripts/flow.mjs; cat src/course.ts|sed -n '165,199p'; cat src/stage.ts |tail -88; cat .work/round2/gallery.mjs`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat .work/round3/map.mjs; sed -n '165,230p' src/art.ts; cat index.html|sed -n '91,210p'; rg -n 'clock|Clock' scripts/extract.py |tail -24; sed -n '355,396p' src/course.ts; tail -37 src/flight.ts`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`node .work/round3/map.mjs; cat src/flight.ts|sed -n '40,90p'; cat index.html|tail -12; cat src/worlds.ts |sed -n '120,157p'; node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5205 --strictPort & server=$!; echo $server > .work/round4/server;wait "$server"`,{yield_time_ms:250})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat src/flight.ts|sed -n '48,84p'; tail -14 index.html; sed -n '115,154p' src/worlds.ts; sed -n '1,31p' src/flight.ts; cat .work/round4/server`)
+
+````
+
+</details>
+
+## Astra
+
+I’m using eight folded gold stars per chapter. Each one sits off the assisted line and lights part of a garland on the page. Missed stars pass by without interrupting deliveries. I’ll test the pickup radius against the same delayed mouse input from Round 3.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > src/stars.ts <<'EOF'
+import * as T from 'three'
+import {add, cos, disc, glow, group, PI, sin, smooth, v, world} from './art'
+
+// Ten triangular facets meet along the ridges of a folded foil star.
+const gold = new T.BufferGeometry()
+const points:number[]=[], colors:number[]=[]
+for(let i=0;i<10;i++){
+  points.push(0,0,.32)
+  for(const j of [i,i+1]){
+    const a=PI*j/5, r=j%2?.46:1
+    points.push(-sin(a)*r,cos(a)*r,0)
+  }
+  colors.push(2,1.4,.43, ...(i%2?[1.75,.72,.045,1.23,.44,.015]:[1.9,1.27,.33,2,1.63,.6]))
+}
+gold.setAttribute('position',new T.Float32BufferAttribute(points,3))
+gold.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+const foil = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+export function star(parent:T.Object3D,r:number){
+ const o=add(parent,new T.Mesh(gold,foil))
+ o.scale.setScalar(r)
+ return o
+}
+
+export function garland(){
+ const root=group(world)
+ const lights=Array.from({length:8},(_,i)=>{
+   const side=i%2?1:-1, x=.48+Math.floor(i/2)*.68
+   const pendant=group(root)
+   const lamp=star(pendant,.135)
+   const halo=glow(pendant,0,0,.014,1.22,0xffab32,.82)
+   const beads=Array.from({length:3},(_,j)=>glow(pendant,side*(j-1.5)*.17,0,0,.076,0xffed9a,1.7,disc))
+   const pool=glow(root,side*x,.63,1.56,1.52,0xffb72d,.23)
+   return {x,side,pendant,lamp,halo,beads,pool}
+ })
+ const aura=add(root,new T.PointLight(0xffb24b,0,6),0,2.64,1.65)
+ return (count:number,level:number,pop:number,time:number,reduced:boolean)=>{
+   root.visible=count>0&&pop>0
+   if(!root.visible)return
+   const height=(x:number)=>[3.86,4.19,3.82][level]-.74*x+.14*x*x+.12*sin(x*2.4)
+   aura.intensity=1.12*count*pop
+   for(const [i,{x,side,pendant,lamp,halo,beads,pool}] of lights.entries()){
+     pendant.visible=pool.visible=i<count
+     if(i>=count)continue
+     const h=height(x)
+     pendant.position.set(side*x,.57+pop*(h-.57),.38+.53*sin(x*1.23))
+     pendant.scale.setScalar(smooth(pop))
+     lamp.rotation.z=side*(.18+.09*sin(time*2+i))
+     halo.material.opacity=.79+.16*sin(time*3+i)
+     for(const b of beads)b.position.y=height(x+side*b.position.x)-h
+     pool.material.opacity=.28*pop
+     if(reduced)lamp.rotation.z=0
+   }
+ }
+}
+EOF
+cat > .work/round4/stars.py <<'PY'
+from pathlib import Path
+p=Path('src/course.ts')
+s=p.read_text().replace('export const courses = [town, tree, clocks]', '''export const courses = [town, tree, clocks]
+// Node indices and offsets in the cross section of the route.
+const looseStars = [
+  [[1,-.29,.1],[5,.29,.09],[12,-.28,.14],[20,.29,.12],[25,.26,-.15],[30,-.28,.17],[36,.29,.1],[44,-.27,.14]],
+  [[1,.28,.09],[8,-.27,.15],[16,-.28,.12],[20,.27,-.17],[25,.24,.2],[30,-.3,.1],[38,.29,.1],[46,-.26,.17]],
+  [[1,-.29,.08],[7,.29,.12],[12,-.29,.1],[18,-.26,.14],[26,.27,.14],[34,.27,-.14],[42,-.26,.13],[48,.26,.17]]
+]''').replace('    const offset = new T.Vector2(node[3], node[4])','''    const star = looseStars[courses.indexOf(nodes)].find(([j])=>j===i)
+    const offset = star ? new T.Vector2(star[1],star[2]) : new T.Vector2(node[3], node[4])''').replace('return [{ d, goal, offset, address:', 'return [{ d, goal, offset, star:!!star, address:')
+s=s.replace('done: boolean) => void','done: boolean, star:boolean) => void')
+s=s.replace('const pull = tracked === index ? 1 : 0.8', 'const pull = tracked === index ? 1 : gate.star ? 0 : 0.8')
+s=s.replace('} else want.copy(keys).multiplyScalar(0.76)','''} else if (gate.star && !keys.lengthSq()) want.set(0,0)
+    else want.copy(keys).multiplyScalar(0.76)''')
+s=s.replace('const assist = smooth(1 - approach / 0.84)','const assist = gate.star?0:smooth(1 - approach / 0.84)')
+s=s.replace('      hit(old.address, index === gates.length)','''      if (!old.star || pos.distanceTo(old.goal)<0.123) hit(old.address, index === gates.length,old.star)''')
+s=s.replace('gate.address === undefined ? 0.567 : 0.67','gate.star ? .64 : gate.address === undefined ? 0.567 : 0.67')
+p.write_text(s)
+p=Path('src/flight.ts')
+s=p.read_text().replace("import { camera, overlay }", "import {star} from './stars'\\nimport {cue} from './sound'\\nimport { camera, overlay }")
+s=s.replace('  const rim = solid(\\n    ring,', '  const outline=group(ring)\\n  const prize=star(ring,.295)\\n  const rim = solid(\\n    outline,').replace('  solid(ring, new T.TorusGeometry','  solid(outline, new T.TorusGeometry')
+s=s.replace('  let readTime = 0','''  let readTime = 0, stars = 0, shine = 0
+  const confetti=Array.from({length:9},()=>star(world,.027))
+  function collect(){
+    stars++
+    shine=.7
+    cue('bell',.39,1.24+stars*.046)
+  }''')
+s=s.replace('    deliveries.length = 0','    stars=shine=0\\n    for(const piece of confetti)piece.visible=false\\n    deliveries.length = 0')
+s=s.replace('    if (ready && !done && lock <= 0) {','''    const bonus=()=>!mailbox && (step===0 || (step===1&&index<8-path.length))
+    if (ready && !done && lock <= 0) {''')
+s=s.replace('        } else step++','''        } else {
+          if(bonus()&&reduced)collect()
+          step++
+        }''',1)
+s=s.replace('    jewel.visible = !mailbox','''    prize.visible=bonus()
+    outline.visible=!prize.visible
+    jewel.visible = !mailbox&&!prize.visible''',1)
+s=s.replace('(address, done) => {','(address, done, bonus) => {').replace('      burst.copy(goal)\\n      flash = 0.46','      burst.copy(goal)\\n      flash = 0.46\\n      if(bonus){ collect(); return }')
+s=s.replace('    jewel.visible = !mailbox\\n    mail.visible = mailbox\\n    for (const [i, dot]', '''    prize.visible=r.gate.star
+    prize.rotation.z=.21*sin(time*3.52)
+    prize.rotation.y=.38*cos(time*3.15)
+    outline.visible=!prize.visible
+    jewel.visible = !mailbox&&!prize.visible
+    mail.visible = mailbox
+    shine=Math.max(0,shine-dt)
+    for (const [i,o] of confetti.entries()){
+      o.visible=shine>0
+      if(!o.visible)continue
+      const u=1-shine/.7,a=i*2.4+u*1.56
+      o.position.set(cos(a)*.34*u,sin(a)*.26*u,.16*u).applyQuaternion(camera.quaternion).add(pos)
+      o.quaternion.copy(camer
+… (cut)
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/main.ts')
+s="import {garland} from './stars'\\n"+p.read_text()
+s=s.replace('const pilot = flight(assets)','''const pilot = flight(assets)
+const lightStars=garland()
+let priorStars=0,shownStars=-1''')
+s=s.replace('  if (!which) elapsedFlight = 0','  if (!which) elapsedFlight = 0\\n  priorStars=which===level+1&&!debug?priorStars+pilot.stars:0')
+s=s.replace('  const launch = smooth','''  lightStars(pilot.stars,level,pop,reduced?0:clock,reduced)
+  if (shownStars!==pilot.stars){
+    shownStars=pilot.stars
+    el('stars').textContent='★ '+shownStars
+    el('result').textContent='★ '+(priorStars+shownStars)+' / 24'
+  }
+  el('result').hidden=phase!=='end'
+  const launch = smooth''')
+s=s.replace('  priorStars=which===level+1&&!debug?priorStars+pilot.stars:0','  priorStars=which===level+1&&phase===\\'turn\\'?priorStars+pilot.stars:0\\n  shownStars=-1')
+s=s.replace("          count: pilot.count,", """          count: pilot.count,
+          stars:pilot.stars,bonus:chase?.gate.star,
+          total:priorStars+pilot.stars,
+          plane:pilot.pos.toArray(),eye:camera.position.toArray(),""")
+s=s.replace('Drag to follow the gold','Drag to catch stars').replace('Follow the gold · Mouse or arrows','Catch stars · Mouse or arrows')
+p.write_text(s)
+p=Path('index.html')
+s=p.read_text().replace('      #moon {','''      #stars, #result { color:#ffda80; font:normal 17px Georgia; white-space:nowrap; }
+      #result { position:absolute; top:17%; width:100%; text-align:center; font-size:clamp(24px,4vw,36px); text-shadow:0 2px 6px #321600,0 0 13px #f69742; }
+      @media (max-width:480px) { #info {gap:7px;font-size:16px} #stars,#count{font-size:14px;letter-spacing:0;} }
+      #moon {''').replace('><span id="moon"', '><span id="stars"></span><span id="moon"').replace('      <div id="hint"', '      <div id="result" hidden></div>\\n      <div id="hint"')
+p.write_text(s)
+PY
+sed -e 's/5203/5205/g' -e 's/let s=book.state/let log=[],s=book.state/' -e 's/const d=s.d/const prevStar=s.bonus,prevGate=s.gate,points=s.stars,d=s.d/' -e 's/if(s.count>times.length)/if(prevStar\\&\\&prevGate!==s.gate)log.push(s.stars>points?1:0);if(s.count>times.length)/' -e 's/return {mode,n,times,b:s.bumps,wall,plane,hover,worst:Math.round(worst),off,notch,missed}/return [mode,n,s.stars,log.join(""),times[0],times.at(-1),+Math.max(...times.map((v,j)=>v-(times[j-1]??0))).toFixed(2),s.bumps,wall,plane,missed]/' .work/round3/check.mjs > .work/round4/check.mjs
+node_modules/.bin/tsc --noEmit; node .work/round4/check.mjs; node .work/round4/check.mjs extra`,{yield_time_ms:500})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:48225,chars:'',yield_time_ms:5000}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > .work/round4/atlas.mjs <<'EOF'
+import {chromium} from 'playwright'
+const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']})
+try {
+const phone=process.argv.includes('phone'),top=process.argv.includes('top'),idle=process.argv.includes('idle')
+const p=await b.newPage({viewport:phone?{width:390,height:844}:top?{width:1440,height:900}:{width:720,height:450}})
+p.on('pageerror',e=>console.log(e.message))
+await p.goto('http://127.0.0.1:5205/?debug',{waitUntil:'networkidle'})
+for(const n of [1,2,3]){
+await p.evaluate(n=>{book.pause(true);book.jump(n);book.advance(2.2)},n)
+for(let j=0;j<=30;j++){
+const s=await p.evaluate(async({j,idle,top})=>{
+let s=book.state
+while(s.phase==='fly' && s.d < (j+.35)*s.length/30){
+ if(!idle)document.querySelector('canvas').dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',clientX:s.x,clientY:s.y}))
+ book.advance(.1);s=book.state
+}
+if(j===30)book.advance(3.48)
+if(top&&j!==30&&j!==0)return s.stars
+await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+return s.stars
+},{j,top,idle})
+if(top&&j!==30&&j!==0)continue
+if(j===30)console.log(n,s)
+await p.screenshot({path:'.work/round4/'+(phone?'p':top?idle?'idle':'top':'d')+n+'-'+String(j).padStart(2,'0')+'.jpg',quality:89})
+}
+}
+}finally{await b.close()}
+EOF
+cat >.work/round4/sheet.sh <<'EOF'
+cd .work/round4
+for n in 1 2 3;do ffmpeg -y -loglevel error -pattern_type glob -i "d$n-*.jpg" -vf 'scale=174:-1,tile=6x5:padding=2' -frames:v 1 -q:v 2 $1$n.jpg;done
+EOF
+node .work/round4/atlas.mjs && sh .work/round4/sheet.sh old`,{yield_time_ms:10})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > .work/round4/tracks.mjs <<'EOF'
+import * as T from 'three'
+import fs from 'node:fs'
+const src=fs.readFileSync('src/course.ts','utf8')
+for(let key of ['town','tree','clocks']){
+const nodes=JSON.parse(src.split('const '+key+': Node[] = [')[1].split('\\n]')[0].slice(0,-1).replace(/^/,'[')+']')
+const path=new T.CatmullRomCurve3(nodes.map(([x,y,z])=>new T.Vector3(x,y,z)))
+path.arcLengthDivisions=48*(nodes.length-1)
+let len=path.getLength(),at=d=>path.getPointAt(Math.min(1,Math.max(0,d/len)))
+console.log(key)
+for(let i=0;i<30;i++){
+let d=len*(i+.35)/30,p=at(d),dir=at(d+.38).sub(at(d-.38)).normalize()
+console.log(i,d.toFixed(1),...p.toArray().map(x=>x.toFixed(1)),...dir.toArray().map(x=>x.toFixed(1)))
+}
+}
+EOF
+node .work/round4/tracks.mjs >.work/round4/tracks; head -31 .work/round4/tracks; ls .work/round4|tail -12`);text(await tools.write_stdin({session_id:47195,chars:'',yield_time_ms:1000}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+for(const i of [1,2,3])await eval(load('show'))('round4/old'+i);await eval(load('show'))('round4/d1-30')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -31 .work/round4/tracks; sed -n '32,62p' .work/round4/tracks; sed -n '80,105p' scripts/extract.py; ls source-scenes |head; rg -n 'def clock\\(' source-scenes -g '*.py'|head; sed -n '111,165p' src/art.ts`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`rg -n 'Dial |function clock|def clock|face|Case' source-scenes/Hours.js |head -26; python3 - <<'PY'
+import gzip,json
+for key in ['town','tree','clocks']:
+ p,o=json.load(gzip.open('public/'+key+'.mesh'))
+ for k,(a,b) in o.items():
+  if k.startswith(('house','branch','clock','gear')): print(k,len(b)//3,[(round(min(a[j::7])/1e4,2),round(max(a[j::7])/1e4,2)) for j in range(3)])
+PY`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -n '287,309p' source-scenes/Hours.js; rg 'PointLight|key\\.intensity' src/stage.ts; git status --short`)
+
+````
+
+</details>
+
+## Astra
+
+The first star prototype gave the accurate player 23 of 24 stars and the stationary player zero. The delayed player got six, with none in Town, so I’ll tune those approaches. The flight captures also pinpointed where the skyline drops away. I’m adding arches, branches and open gears along those stretches.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > src/scenery.ts <<'EOF'
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import {type Assets, group, matte, model, solid, PI, cos, sin, paint, v, smooth} from './art'
+import type {Chapter} from './worlds'
+
+// Batch the pieces of each illustrated cutout into a single draw.
+const cream=0xffe3a1, gilt=0xffbc4b, bronze=0xa25c26, ink=0x493026, teal=0x225655, red=0xa73a2b
+function kit(){
+ const pieces:T.BufferGeometry[]=[]
+ function piece(g:T.BufferGeometry,colour:number,x:number,y:number,z:number,a=0){
+  const geo=g.index?g.toNonIndexed():g
+  geo.rotateZ(a).translate(x,y,z)
+  geo.deleteAttribute('uv')
+  const c=new T.Color(colour)
+  const data=new Float32Array(geo.attributes.position.count*3)
+  for(let i=0;i<data.length;i+=3)c.toArray(data,i)
+  geo.setAttribute('color',new T.BufferAttribute(data,3))
+  pieces.push(geo)
+ }
+ const box=(color:number,x:number,y:number,z:number,w:number,h:number,d:number,a=0)=>piece(new T.BoxGeometry(w,h,d),color,x,y,z,a)
+ const rim=(color:number,r:number,width:number,z:number,x=0,y=0)=>piece(new T.TorusGeometry(r,width,5,42),color,x,y,z)
+ const disc=(color:number,r:number,z:number,x=0,y=0)=>piece(new T.CircleGeometry(r,32),color,x,y,z)
+ function cut(path:T.Shape,color:number,depth:number,z=0){
+  piece(new T.ExtrudeGeometry(path,{depth,bevelEnabled:false,curveSegments:16}),color,0,0,z-depth/2)
+ }
+ return {box,rim,cut,disc,piece,finish:()=>mergeGeometries(pieces)}
+}
+const stock=matte(0xffffff)
+stock.vertexColors=true
+stock.side=T.DoubleSide
+function clockPlate(){
+ const {box,disc,rim,finish}=kit()
+ disc(teal,.94,-.137)
+ rim(gilt,.938,.025,-.14)
+ rim(bronze,.69,.015,-.143)
+ rim(gilt,.66,.008,-.144)
+ for(let i=0;i<36;i++){
+  const a=2*PI*i/36,x=cos(a)*.806,y=sin(a)*.806
+  if(i%6){box(gilt,x,y,-.143,.089,.019,.009,a); continue}
+  disc(ink,.069,-.15,x,y)
+  disc(gilt,.048,-.156,x,y)
+  box(ink,x,y,-.163,.073,.011,.008,a+.4)
+ }
+ disc(ink,.32,-.148)
+ rim(bronze,.33,.032,-.16)
+ disc(gilt,.165,-.161)
+ box(bronze,0,0,-.199,.139,.17,.075)
+ for(const s of [-1,1])rim(gilt,.137,.033,-.237,s*.153,0)
+ return finish()
+}
+const back=clockPlate()
+export function clockBack(parent:T.Group,r:number){
+ const panel=solid(parent,back,stock,0,0,0)
+ panel.scale.setScalar(r)
+}
+function wheel(){
+ const {cut,rim,disc,finish}=kit()
+ const outline=new T.Shape()
+ for(let i=0;i<=96;i++){
+  const r=i%4===1||i%4===2?1.08:.96,a=i*PI/48
+  if(!i)outline.moveTo(r,0)
+  else outline.lineTo(r*cos(a),r*sin(a))
+ }
+ const hole=new T.Path()
+ hole.absarc(0,0,.685,0,PI*2,true)
+ outline.holes.push(hole)
+ cut(outline,bronze,.09)
+ for(const sign of [-1,1]){
+  rim(gilt,.693,.026,.048*sign);rim(gilt,.934,.016,.048*sign)
+  for(let i=0;i<12;i++){
+   const a=PI*i/6
+   disc(ink,.077,.047*sign,.818*cos(a),.818*sin(a))
+   disc(gilt,.044,.05*sign,.818*cos(a),.818*sin(a))
+  }
+ }
+ return finish()
+}
+function arch(){
+ const {cut,box,rim,disc,finish}=kit()
+ const path=new T.Shape()
+ path.moveTo(-1.1,-.25);path.lineTo(-.68,-.25);path.lineTo(-.68,0)
+ path.absarc(0,0,.68,PI,0,true)
+ path.lineTo(.68,-.25);path.lineTo(1.1,-.25);path.lineTo(1.1,1.06);path.lineTo(0,1.58);path.lineTo(-1.1,1.06);path.closePath()
+ cut(path,cream,.175)
+ for(const sign of [-1,1]){
+  box(teal,.57*sign,1.31,0,1.34,.098,.31,-sign*.45)
+  box(gilt,.58*sign,1.255,0,1.34,.03,.305,-sign*.45)
+  box(red,.89*sign,.04,0,.48,.117,.24)
+  for(let i=0;i<2;i++){
+   box(teal,.885*sign,.38+i*.37,0,.18,.255,.192)
+   box(gilt,.885*sign,.38+i*.37,0,.03,.255,.205)
+   box(gilt,.885*sign,.38+i*.37,0,.18,.022,.205)
+  }
+  for(let j=0;j<17;j++){
+   const a=PI*(j+.5)/17
+   box(j%2?bronze:red,.742*cos(a),.742*sin(a),.092*sign,.103,.124,.02,a)
+  }
+  disc(teal,.246,.092*sign,0,1.103);rim(gilt,.247,.022,.1*sign,0,1.103)
+  box(cream,.035,1.163,sign*.104,.019,.163,.011,-.52)
+  box(cream,-.05,1.126,sign*.104,.026,.118,.011,1.14)
+ }
+ return finish()
+}
+
+type Mount=[number,number,number,number,number,number?]
+const arches:Mount[]=[[3.32,2,.15,.28,-1],[-1.6,1.12,1.92,-1,.13],[-.54,1.21,.25,1,.28],[-1.78,3.49,.35,-.6,-.7],[-.64,3.73,-2.44,1,.05],[.25,2.63,1.91,.9,-.35]]
+const gears:Mount[]=[[2.26,1.45,-.24,.52,.64,.6],[1.28,4,-1.8,-.9,-.4],[-2.27,3.78,-1.4,-.7,.7,-.53],[3.4,1.39,.4,-.1,1,-.4],[.43,2.06,1.69,-.83,-.25,.52],[-3.4,1.86,-1.51,.38,-.84,.45],[-.87,3.58,-1.62,.5,.8,.31],[-1.97,2.2,1.95,.8,.4,-.5],[2.93,3.44,-.95,-.36,-.84,.46]]
+export function scenery(page:Chapter,a:Assets,level:number){
+ const root=group(page.detail)
+ const rotors:T.Mesh[]=[]
+ const wing=level===0?arch():level===2?wheel():null
+ const mounts=level===0?arches:level===2?gears:[]
+ for(const [x,y,z,dx,dz,dy=0] of mounts){
+  const pivot=group(root,x,y-.562,z)
+  pivot.lookAt(v(x+dx,y+dy,z+dz))
+  const o=solid(pivot,wing!,stock,0,0,0)
+  if(level===2){
+   rotors.push(o)
+   if(y>1.65)solid(pivot,new T.BoxGeometry(.075,y-.9,.075),matte(bronze),0,-.45-y*.5,0)
+  }else{
+   for(const side of [-1,1]){
+    solid(pivot,new T.BoxGeometry(.41,y-.8,.18),matte(cream),.89*side,-(y-.3)/2,0)
+   }
+  }
+ }
+ if(level===0) {
+  for(const [x,z,id,size,yaw] of [
+   [-3.45,-3.06,3,1.75,.42],[-1.75,-3.6,6,2.53,.19],[.39,-3.87,1,1.11,-.26],[2.16,-3.28,2,1.45,-.05],[3.91,-2.86,4,1.79,-.45],
+   [4.63,-.42,3,1.81,-1.48],[4.62,1.85,6,1.58,-1.75],[2.82,3.38,2,1.55,3.46],[.74,3.51,4,2.07,3.14],[-1.22,3.39,3,1.95,2.91],
+   [-4.47,.15,6,1.85,1.37]
+  ]){
+   const facade=model(root,a['house'+id],x,0,z)
+   facade.scale.set(size,size,.62)
+   facade.rotation.y=yaw
+   facade.light.value=.26
+  }
+ }
+ if(level===1){
+  for(const [x,z,angle,k] of [[-2,-3.48,0,0],[0,-3.55,0,3],[3.65,-2.7,.27,1],[4.12,.55,1.26,4],[3.9,2.43,2.88,0],[.3,3.45,3.1,1],[-2.72,3.66,2.19,3],[-4.4,.38,1.67,0],[-3.93,-1.58,0,9]]){
+    const tree=group(root,x,0,z)
+    tree.rotation.y=angle
+    tree.scale.set(.88,1.29,.57)
+    model(tree,a.trunk)
+    for(const j of [k,(k+4)%10,(k+7)%10])model(tree,a['branch'+j])
+  }
+ }
+ if(level===2){
+   for(const [x,y,z,r,yaw] of [[-3.7,3.85,-3.2,1.36,.4],[-1.8,2.4,-3.44,1.16,0],[.25,4.02,-3.
+… (cut)
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:57398,chars:'',yield_time_ms:5000}));await eval(load('sh'))(`sed 's/5203/5205/;s/let near=new Set()/let near=new Set()/;s/console.log(await p.evaluate/for(const n of [1,2,3])console.log(await p.evaluate/;s/evaluate(()=>/evaluate(n=>/;s/book.jump(3)/book.jump(n)/;s/i<48/i<(n===3?13:1)/;s/book.inspect()/book.inspect(.149)/;s/^}))/},n))/' .work/round3/hands.mjs > .work/round4/gaps.mjs
+node .work/round4/gaps.mjs; node .work/round4/atlas.mjs && sh .work/round4/sheet.sh first`,{yield_time_ms:1500})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:62013,chars:'',yield_time_ms:1000,max_output_tokens:620}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+for(const i of [1,2,3])await eval(load('show'))('round4/first'+i)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > .work/round4/find.mjs <<'EOF'
+import * as T from 'three'
+import fs from 'node:fs'
+const src=fs.readFileSync('src/course.ts','utf8')
+const sets=fs.readFileSync('src/scenery.ts','utf8')
+const v=(...a)=>new T.Vector3(...a)
+for(let key of ['town','clocks']){
+const nodes=JSON.parse(src.split('const '+key+': Node[] = [')[1].split('\\n]')[0].slice(0,-1).replace(/^/,'[')+']')
+const path=new T.CatmullRomCurve3(nodes.map(([x,y,z])=>v(x,y,z)))
+path.arcLengthDivisions=48*(nodes.length-1)
+let len=path.getLength(),at=d=>path.getPointAt(Math.min(1,Math.max(0,d/len)))
+const town=key==='town'
+const mounts=Function('return '+sets.split('const '+(town?'arches':'gears')+':Mount[]=')[1].split('\\n')[0])()
+const pathpts=Array.from({length:Math.ceil(len/.04)},(_,i)=>at(.04*i))
+let now=[]
+function get(p,d,scale=1){
+ const mat=new T.Matrix4().lookAt(d,v(),v(0,1,0)).transpose()
+ let near=2,pt=v()
+ for(const q of pathpts){
+   if(Math.abs(q.x-p.x)>2.2||Math.abs(q.z-p.z)>2.2)continue
+   pt.copy(q).sub(p).applyMatrix4(mat)
+   const x=Math.abs(pt.x)/scale,y=pt.y/scale,z=Math.abs(pt.z)/scale,r=Math.hypot(x,y)
+   let gap
+   if(town)gap=Math.max(z-.14,x-1.15,y-1.6+.46*x,.68-Math.hypot(x,Math.max(y,0)))
+   else{
+    gap=Math.max(z-.075,.66-r,r-1.08)
+    if(p.y>1.65)gap=Math.min(gap,Math.max(x-.05,z-.05,y+.91))
+   }
+   near=Math.min(near,gap*scale)
+ }
+ return near
+}
+for(const [x,y,z,dx,dz,dy=0] of mounts)console.log('current',x,y,z,get(v(x,y,z),v(dx,dy,dz)).toFixed(2))
+let cand=[]
+for(let d=1;d<len-.6;d+=.12){
+ let p=at(d),dir=at(d+.35).sub(at(d-.35)).normalize(),best
+ if(town)dir.y=0
+ for(let a of [0,-.16,.16,-.32,.32,-.48,.48]){
+ let normal=dir.clone().applyAxisAngle(v(0,1,0),a)
+ for(let scale of [1,.85]){
+ let gap=get(p,normal,scale),rating=gap-.15*Math.abs(a)-.19*(1-scale)
+ if(!best||best.rating<rating)best={d,p,normal,gap,rating,scale}
+ }
+ }
+ cand.push(best)
+}
+for(let target of town?[3.8,6.7,10.2,16.7,22,26,28.4,32.3,35,41.8]:[4.8,8.3,10.5,14.7,16.6,23.6,26,28,30,34,38,42,44,49.6,52.5,56,58]){
+const o=cand.filter(c=>Math.abs(c.d-target)<2.2&&c.gap>.18).sort((u,w)=>w.rating-u.rating+.12*(Math.abs(u.d-target)-Math.abs(w.d-target)))[0]
+if(o){let {d,p,normal:n,gap,scale}=o; console.log(target,d.toFixed(2),gap.toFixed(2),JSON.stringify([p.x,p.y,p.z,n.x,n.z,n.y,scale].map(x=>+x.toFixed(3))))}
+}
+}
+EOF
+node .work/round4/find.mjs`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`node .work/round4/find.mjs > .work/round4/solutions
+cat > .work/round4/set.py <<'PY'
+import json
+from pathlib import Path
+p=Path('src/scenery.ts')
+s=p.read_text()
+sol={line.split()[0]:json.loads(line.split()[-1]) for line in Path('.work/round4/solutions').read_text().splitlines() if '[' in line}
+for name,keys in [('arches','6.7 10.2 16.7 28.4 32.3'),('gears','4.8 10.5 16.6 23.6 28 34 38 44 52.5 56')]:
+ a,b=s.split('const '+name+':Mount[]=')
+ s=a+'const '+name+':Mount[]='+str([sol[i] for i in keys.split()])+'\\n'+b.split('\\n',1)[1]
+s=s.replace('number,number?]','number,number?,number?]').replace('dx,dz,dy=0]','dx,dz,dy=0,scale=1]').replace('  const o=solid(pivot,wing!', '  pivot.scale.setScalar(scale)\\n  const o=solid(pivot,wing!')
+p.write_text(s)
+p=Path('src/course.ts')
+s=p.read_text().replace('  return { near, refresh }','''  const identify=(p:T.Vector3,r:number)=>bodies.flatMap((b,i)=>{
+    if(b.box.distanceToPoint(p)>r)return []
+    local.copy(p).applyMatrix4(b.inverse)
+    const a=b.mesh.parent!
+    return b.bvh.closestPointToPoint(local,hit,r/b.scale,r/b.scale)?[i+' '+a.position.toArray().map(t=>t.toFixed(1)).join(',')+' / '+b.mesh.position.toArray().map(t=>t.toFixed(1)).join(',')]:[]
+  })
+  return { near, refresh,identify }''')
+p.write_text(s)
+p=Path('src/main.ts')
+s=p.read_text().replace('          length: r.length,','''          length: r.length,
+          surfaces: Array.from({length:Math.floor(r.length*15)},(_,i)=>i/15).flatMap(d=>r.walls.identify(r.at(d),clearance).map(k=>[k,d])),
+          prizes:r.gates.filter(g=>g.star).map(g=>[g.d,r.walls.identify(g.goal,.115)]),''')
+p.write_text(s)
+PY
+python3 .work/round4/set.py
+cat >.work/round4/hits.mjs <<'EOF'
+import {chromium} from 'playwright'
+const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']})
+try{
+const p=await b.newPage({viewport:{width:1280,height:720}})
+await p.goto('http://127.0.0.1:5205/?debug',{waitUntil:'networkidle'})
+for(const n of [1,2,3])console.log(n,await p.evaluate(n=>{
+book.pause(true);book.jump(n);book.advance(2.31)
+let {surfaces,prizes}=book.inspect(.14),o={}
+for(const [k,d] of surfaces)o[k]??=d.toFixed(2)
+return {o,prizes:prizes.filter(p=>p[1].length).map(([d,a])=>[d.toFixed(1),a.join(':')])}
+},n))
+}finally{await b.close()}
+EOF
+node .work/round4/hits.mjs; node .work/round4/check.mjs; node .work/round4/check.mjs extra`,{yield_time_ms:2000})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:52643,chars:'',yield_time_ms:1000}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat >.work/round4/arch.mjs <<'EOF'
+import * as T from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import fs from 'node:fs'
+import ts from 'typescript'
+const {sin,cos,PI}=Math
+const code=fs.readFileSync('src/scenery.ts','utf8').split('const cream')[1].split('type Mount')[0]
+const geo=eval(ts.transpile('const cream'+code.replace(/const stock=matte[\\s\\S]*?function clockPlate/,'function clockPlate'),{target:ts.ScriptTarget.ES2022})+'\\narch()')
+const bvh=new MeshBVH(geo,{indirect:true})
+let hit=bvh.closestPointToPoint(new T.Vector3())
+console.log(hit)
+for(let i=0;i<3;i++)console.log(new T.Vector3().fromBufferAttribute(geo.attributes.position,geo.index.getX(hit.faceIndex*3+i)))
+EOF
+node .work/round4/arch.mjs |tail -14`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -i '' 's/import ts from .typescript./import {stripTypeScriptTypes} from "node:module"/;s/ts.transpile/stripTypeScriptTypes/;s/,{target:ts.ScriptTarget.ES2022}//' .work/round4/arch.mjs; node .work/round4/arch.mjs`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -i '' "s/+code.replace/+code.replace('export ','').replace/" .work/round4/arch.mjs; node .work/round4/arch.mjs`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/course.ts')
+s=p.read_text().replace("a.position.toArray().map(t=>t.toFixed(1)).join(',')+' / '+b.mesh.position.toArray().map(t=>t.toFixed(1)).join(',')", "local.toArray().map(t=>t.toFixed(2)).join(',')+' / '+hit.point.toArray().map(t=>t.toFixed(2)).join(',')+' '+hit.faceIndex")
+p.write_text(s)
+PY
+node .work/round4/hits.mjs |head -15`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/course.ts')
+s=p.read_text()
+s=s.replace('      if (b.bvh.closestPointToPoint(local, hit, r / b.scale, r / b.scale)) return true','''      // A leaf inside the search radius may contain only distant triangles
+      // (especially around holes). Check the actual distance as well.
+      const radius = r / b.scale
+      if (b.bvh.closestPointToPoint(local,hit,radius,radius) && hit.distance < radius) return true''')
+a=s.index('  const identify=')
+b=s.index('\\n}',a)
+s=s[:a]+'  return {near,refresh}'+s[b:]
+p.write_text(s)
+p=Path('src/main.ts')
+s=p.read_text()
+s=s[:s.index('          surfaces: Array.')] + s[s.index('          near: Array.'):]
+p.write_text(s)
+PY
+node .work/round4/gaps.mjs; node .work/round4/check.mjs; node .work/round4/check.mjs extra`,{yield_time_ms:1500})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:63240,chars:'',yield_time_ms:5000,max_output_tokens:550}))
+
+````
+
+</details>
+
+## Astra
+
+The new arches exposed a collision bug. The old check sometimes treated the empty center of an arch as solid because its bounding box overlapped the plane. I changed it to check the distance to the actual triangles. The accurate player can now fly through and collect all 24 stars.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/course.ts')
+s=p.read_text().replace('    at,\\n','    at,frame,\\n')
+s=s.replace('tracked = aim.length() < 0.116 ? index : -1','tracked = aim.length() < (gate.star ? 0.166 : 0.116) && pointer.length()>0.025 ? index : -1')
+p.write_text(s)
+p=Path('src/main.ts')
+s=p.read_text().replace('          length: r.length,','''          length: r.length,
+          sky:r.gates.filter(g=>g.star).map(g=>{
+            const {center,right,vertical}=r.frame(g.d)
+            const angles=Array.from({length:16},(_,i)=>i).filter(i=>{
+              const a=i*Math.PI/8
+              return !r.walls.near(center.clone().addScaledVector(right,.30*Math.cos(a)).addScaledVector(vertical,.30*Math.sin(a)),.16)
+            })
+            return [g.d.toFixed(1),angles.join(',')]
+          }),''')
+p.write_text(s)
+PY
+sed -e 's/let {surfaces,prizes}=book.inspect(.14),o={}/return book.inspect().sky/' -e '/^for(const \\[k,d\\]/d' -e '/^return {o,prizes/d' .work/round4/hits.mjs > .work/round4/sky.mjs
+sed -e "s/\\['human','center'\\]/[1,2,3,4,5,6,7,8]/;s/let seed=173+n/let seed=(mode===1?173:mode*5753)+n/;s/mode==='human'/true/g" .work/round4/check.mjs > .work/round4/seeds.mjs
+node .work/round4/sky.mjs; node .work/round4/seeds.mjs > .work/round4/seedres; tail -6 .work/round4/seedres`,{yield_time_ms:2300})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:13237,chars:'',yield_time_ms:2400}));await eval(load('sh'))(`cat .work/round4/seedres|cut -d, -f1-4; sed -n '38,120p' src/scenery.ts|tail -42; tail -27 src/stars.ts; git status --short`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/course.ts')
+s=p.read_text().replace('[1,-.29,.1]','[1,.276,.128]').replace('[25,.26,-.15]','[25,.09,.281]').replace('[18,-.26,.14]','[18,-.126,.263]').replace('[42,-.26,.13]','[42,.233,.179]').replace('gate.star ? 0.166','gate.star ? 0.186')
+s=s.replace('    at,frame,','    at,')
+p.write_text(s)
+p=Path('src/main.ts')
+s=p.read_text()
+s=s[:s.index('          sky:r.gates')] + s[s.index('          near: Array.'):]
+p.write_text(s)
+p=Path('src/stars.ts')
+s=p.read_text().replace('const aura=add(root,','const aura=add(world,').replace('   root.visible=count','   aura.intensity=1.08*count*pop\\n   root.visible=count').replace('   aura.intensity=1.12*count*pop\\n','')
+p.write_text(s)
+PY
+node .work/round4/check.mjs; node .work/round4/check.mjs extra; node .work/round4/gaps.mjs; node .work/round4/seeds.mjs > .work/round4/result`,{yield_time_ms:10})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > .work/round4/intro.mjs <<'EOF'
+import {chromium} from 'playwright'
+const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']})
+try{
+const p=await b.newPage({viewport:{width:736,height:460}})
+await p.goto('http://127.0.0.1:5205/?debug',{waitUntil:'networkidle'})
+for(const n of [1,2,3]){
+await p.evaluate(n=>{book.pause(true);book.jump(n);book.advance(.36)},n)
+for(let j=0;j<22;j++){
+await p.evaluate(async j=>{
+if(j===10){
+for(let i=0;i<380&&book.state.phase==='fly';i++){
+const s=book.state
+document.querySelector('canvas').dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',clientX:s.x,clientY:s.y}));book.advance(.13)
+}
+book.advance(.62)}
+book.advance(j<10?.183:.215);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))},j)
+await p.screenshot({path:'.work/round4/in'+n+'-'+String(j).padStart(2,'0')+'.jpg',quality:87})
+}
+}
+}finally{await b.close()}
+EOF
+node .work/round4/intro.mjs; cd .work/round4; ffmpeg -y -loglevel error -pattern_type glob -i 'in?-*.jpg' -vf 'scale=133:-1,tile=11x6:padding=2' -frames:v 1 -q:v 2 steps.jpg`,{yield_time_ms:40})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:77092,chars:'',yield_time_ms:1000}));await eval(load('sh'))(`if test -s .work/round4/result; then awk -F, '{a[$2]+=$3;n[$2]++} END {for (i in a)print i,a[i]/n[i]}' .work/round4/result;fi`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:11397,chars:'',yield_time_ms:6000}));await eval(load('show'))('round4/steps')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/scenery.ts')
+s=p.read_text().replace(', v, world',', v, world').replace('cos, sin, v }','cos, sin, v, smooth }')
+k=s.index(' const animate=page.animate')
+s=s[:k]+''' // The outer leaves open away from the spine. Keep the foreground
+ // folded until the camera has crossed the edge of the spread.
+ const hinges=[...root.children].map(child=>{
+   const {x,z}=child.position
+   const hinge=group(root,x,0,z)
+   child.position.x=child.position.z=0
+   hinge.add(child)
+   const front=z>2.7
+   return {hinge,front,axis:v(z,0,-x).normalize()}
+ })
+ page.extras=(time,leaving,clock)=>{
+   for(const {hinge,front,axis} of hinges){
+     const t=leaving ? 1-smooth((time-(front?.02:1.05))/(front?.84:1.32))
+       : smooth((time-(front?1.93:.72))/(front?.76:1.19))
+     hinge.visible=t>0
+     hinge.position.y=-.9*(1-t)
+     hinge.quaternion.setFromAxisAngle(axis,(1-t)*PI/2)
+   }
+   rotors.forEach((o,i)=>o.rotation.z=(i%2?-1:1)*clock*.32)
+ }
+}
+'''
+p.write_text(s)
+p=Path('src/worlds.ts')
+s=p.read_text().replace('return { root, detail, cards, destinations, obstacles, card, animate }','return { root, detail, cards, destinations, obstacles, card, animate, extras: (_time:number,_leaving:boolean,_clock:number)=>{} }')
+p.write_text(s)
+p=Path('src/main.ts')
+s=p.read_text().replace('  const focus = chase','  if(page.detail.visible)page.extras(time,phase===\\'lit\\',clock)\\n  const focus = chase')
+p.write_text(s)
+p=Path('src/course.ts')
+s=p.read_text().replace('gate.star ? 0.186','gate.star ? 0.17')
+p.write_text(s)
+PY
+head -4 src/scenery.ts; node_modules/.bin/tsc --noEmit && node .work/round4/intro.mjs; cd .work/round4; ffmpeg -y -loglevel error -pattern_type glob -i 'in?-*.jpg' -vf 'scale=120:-1,tile=11x6:padding=2' -frames:v 1 -q:v 2 after.jpg`,{yield_time_ms:1400})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -i '' 's/cos, sin, v}/cos, sin, v, smooth}/' src/scenery.ts
+node .work/round4/intro.mjs; cd .work/round4; ffmpeg -y -loglevel error -pattern_type glob -i 'in?-*.jpg' -vf 'scale=120:-1,tile=11x6:padding=2' -frames:v 1 -q:v 2 after.jpg`,{yield_time_ms:10});await eval(load('sh'))(`node .work/round4/check.mjs; node .work/round4/check.mjs extra; node .work/round4/check.mjs phone; sed -e 's/5203/5205/' -e 's/2.23/3.0/' .work/round3/hands.mjs >.work/round4/hands.mjs;node .work/round4/hands.mjs`,{yield_time_ms:30})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:17581,chars:'',yield_time_ms:10000}));await eval(load('show'))('round4/after')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:96662,chars:'',yield_time_ms:5000,max_output_tokens:500}));for (const i of [2,3])await eval(load('show'))('round4/in'+i+'-21')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('src/course.ts')
+s=p.read_text().replace('gate.star ? 0.17','gate.star ? 0.155').replace('pos.distanceTo(old.goal)<0.123','pos.distanceTo(old.goal)<0.112')
+p.write_text(s)
+p=Path('src/stars.ts')
+s=p.read_text().replace('1.08*count*pop','(level===2?.64:.92)*count*pop')
+p.write_text(s)
+PY
+sed 's/5203/5205/g' .work/round3/runtest.mjs > .work/round4/flow.mjs; node .work/round4/check.mjs; node .work/round4/check.mjs extra; node .work/round4/flow.mjs; node .work/round4/seeds.mjs > .work/round4/r2`,{yield_time_ms:1})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:71710,chars:'',yield_time_ms:1000,max_output_tokens:620}));await eval(load('sh'))(`git diff --stat; ls .work/round4/r2; wc -l src/{course,scenery,stars}.ts; sed -n '175,198p' src/main.ts`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`awk -F, '{a[$2]+=$3;n[$2]++; totals[$1]+=$3} END {for (i in a)print i,a[i]/n[i];for (i in totals)print i,totals[i]}' .work/round4/r2; cat .work/round4/r2 |grep -v '0,0,0\\]$' ; cat src/stars.ts|tail -27; git diff -- src/course.ts|tail -81`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat >.work/round4/refine.py <<'PY'
+from pathlib import Path
+import re,json
+p=Path('src/course.ts')
+s=p.read_text()
+# Keep the target and offset together on the node that owns them.
+text=s.split('const looseStars = ')[1].split('\\nconst up')[0].strip()
+text=re.sub(r'(?<!\\d)\\.(\\d)',r'0.\\1',text)
+stars=json.loads(text)
+for name,items in zip(('town','tree','clocks'),stars):
+ prefix='const '+name+': Node[] = ['
+ a,b=s.split(prefix)
+ data,c=b.split('\\n]',1)
+ lines=data.splitlines()
+ for i,x,y in items:
+  node=json.loads(lines[i+1].strip().rstrip(','))
+  assert len(node)==5
+  lines[i+1]='  '+str(node[:3]+[x,y,'star'])+','
+ s=a+prefix+'\\n'.join(lines)+'\\n]'+c
+s=s[:s.index('// Node indices and offsets')]+s[s.index('const up ='):]
+s=s.replace('optional recipient index.', 'optional recipient index or loose star.').replace('number?, number?, number?]',"number?, number?, (number | 'star')?]")
+s=s[:s.index('    const star = looseStars')]+'''    const offset = new T.Vector2(node[3],node[4])
+    const address = typeof node[5] === 'number' ? node[5] : undefined
+'''+s[s.index('    const goal = f.center'):]
+s=s.replace('star:!!star, address: node[5]',"star:node[5]==='star',address").replace('} else if (gate.star && !keys.lengthSq()) want.set(0,0)\\n    else want','} else want')
+p.write_text(s)
+p=Path('src/flight.ts')
+s=p.read_text().replace('    prize.visible=bonus()','    prize.visible=bonus()').replace('    if (ready && !done && lock <= 0) {','    if (ready && !done && lock <= 0) {')
+p.write_text(s)
+p=Path('src/main.ts')
+s=p.read_text().replace('          plane:pilot.pos.toArray(),eye:camera.position.toArray(),','')
+p.write_text(s)
+p=Path('src/stage.ts')
+s=p.read_text().replace('    bot.rotation.z = 0.09 * cheer','''    const lean = blend * clamp((5.6 - plane.distanceTo(bot.position)) / 3.8)
+    bot.rotation.z = 0.09 * cheer - 0.2 * lean''')
+p.write_text(s)
+p=Path('scripts/flow.mjs')
+s=p.read_text().replace("  for (const mode of ['delayed', 'center', 'idle', 'accurate']) {","""  const scores={delayed:[],center:[],idle:[],accurate:[]}
+  for (const [mode,runs] of [['delayed',4],['center',1],['idle',1],['accurate',1]]) {
+   for(let trial=1;trial<=runs;trial++){
+    let total=0""").replace('({ level, mode })','({ level, mode, trial })').replace('let seed = 173 + level','let seed = (trial===1?173:trial*5753) + level').replace('            times,','            stars:s.stars, times,').replace('        { mode, level },','        { mode, level,trial },').replace("console.log(mode, level, run.times", "total+=run.stars\\n      console.log(mode, level,run.stars,'stars',run.times")
+s=s.replace('  }\\n  // A rotating hand', '''    scores[mode].push(total)
+   }
+  }
+  console.log('Stars out of 24',scores)
+  const average=scores.delayed.reduce((sum,v)=>sum+v,0)/scores.delayed.length
+  assert(average>=5 && average<=11)
+  assert(scores.accurate[0]>=21)
+  assert(scores.center[0]<=1 && scores.idle[0]<=1)
+  // A rotating hand''')
+s=s.replace('    book.jump(3)\\n    const states', '    book.jump(3)\\n    // Check the whole corridor after the foreground leaves have unfolded.\\n    book.advance(2.8)\\n    const states')
+p.write_text(s)
+p=Path('scripts/play.mjs')
+s=p.read_text().replace('    let run = 0','    let run = 0, stars=0').replace("      console.log(mode, name, end.count, 'deliveries', end.bumps, 'contacts')","""      stars+=end.stars
+      console.log(mode, name, end.count, 'deliveries', end.bumps, 'contacts', end.stars,'stars')""").replace("    console.log(mode, run.toFixed(2), 'seconds')","""    assert.equal(await page.locator('#result').innerText(),'★ '+stars+' / 24')
+    assert(stars>=17)
+    console.log(mode, run.toFixed(2), 'seconds')""").replace("    assert.equal((await state()).phase, 'opening')","    assert.equal((await state()).phase, 'opening')\\n    assert.equal((await state()).total,0)")
+p.write_text(s)
+PY
+python3 .work/round4/refine.py
+.work/node_modules/.bin/prettier --single-quote --no-semi --write --print-width 105 src/*.ts scripts/{flow,play}.mjs index.html; node_modules/.bin/tsc --noEmit --noUnusedLocals --noUnusedParameters && node .work/round4/flow.mjs > .work/round4/flowlog 2>&1; tail -14 .work/round4/flowlog`,{yield_time_ms:1000})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -i '' 's/, v, world/, world/' src/stars.ts; node_modules/.bin/tsc --noEmit --noUnusedLocals --noUnusedParameters && node .work/round4/flow.mjs > .work/round4/flowlog 2>&1; tail -16 .work/round4/flowlog`,{yield_time_ms:1000})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`head -8 .work/round4/flowlog; cat src/scenery.ts |tail -115; sed -n '205,253p' src/flight.ts; git diff --check`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:47098,chars:'',max_output_tokens:270}));await eval(load('sh'))(`sed 's/5203/5205/' .work/round3/perf.mjs >.work/round4/perf.mjs; sed 's/5204/5206/' .work/round3/release.mjs >.work/round4/release.mjs; npm run build && node .work/round4/perf.mjs`,{yield_time_ms:150})
+
+````
+
+</details>
+
+## Astra
+
+Four delayed runs collected 11, 6, 8 and 10 stars. Both hands-off runs collected zero, and the accurate player got all 24. I also caught a roof blocking the initial camera dive, so the foreground now folds up after the camera passes it. I’m checking the full playthrough and frame rate with the extra scenery.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5206 --strictPort & server=$!; echo $server > .work/round4/prod; wait "$server"`,{yield_time_ms:350});text(await tools.write_stdin({session_id:38218,chars:'',yield_time_ms:1000,max_output_tokens:320}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:38218,chars:'',yield_time_ms:8000}));await eval(load('sh'))(`node .work/round4/release.mjs && npm test >.work/round4/test 2>&1; r=$?; tail -29 .work/round4/test; exit $r`,{yield_time_ms:80})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat README.md; git diff --stat; sed -n '1,112p' scripts/flow.mjs; sed -n '85,144p' index.html; git diff -- src/stage.ts`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('README.md')
+s=p.read_text().replace('Follow the gold stars to the sealed envelope.','Follow the gold rings to the sealed envelope.').replace('The moon counts down','''Look for the eight loose gold stars on each page. Steer into them to light a garland above the town, the tree or the clocks. The plane will keep delivering letters if you miss one. When the book closes, the star count shows how many of the 24 you caught.
+
+The moon counts down''').replace('The first chase-camera build is tagged \`v2-chase\`.','The first chase-camera build is tagged \`v2-chase\`, and the continuous flight build before the stars is tagged \`v3-flow\`.').replace('A vertex shader folds scored panels','The outer rows of houses, trees and clockwork reuse those meshes on new hinges. The arched towers, open gears, winding keys and folded stars are new geometry. A vertex shader folds scored panels').replace('Each run prints the time of every delivery.','The test prints the time of every delivery and the number of stars collected. It averages four delayed runs with different error sequences and checks the results against accurate and hands-off play.').replace('One simulated player samples','The delayed player samples')
+p.write_text(s)
+PY
+git diff --check; git diff --numstat -- TRANSCRIPT.md; git status --short --branch; if test -e .work/round4/test; then tail -8 .work/round4/test;fi`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:80808,chars:'',yield_time_ms:1000,max_output_tokens:260}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`kill -TERM "$(cat .work/round4/prod)"; tail -6 .work/round4/test; node .work/round4/atlas.mjs top && node .work/round4/atlas.mjs top idle; cd .work/round4; for f in top idle;do ffmpeg -y -loglevel error -pattern_type glob -i "$f?-30.jpg" -vf "scale=367:-1,tile=3x1:padding=2" -frames:v 1 -q:v 2 "$f.jpg";done`,{yield_time_ms:20});text((await tools.write_stdin({session_id:84312,chars:''})).exit_code)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -10 .work/round4/test; head -22 src/stars.ts; git diff --check; wc -l src/scenery.ts; git status --short; ls -t shots/desktop|head -3`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:30345,chars:'',max_output_tokens:100}));for(const f of ['idle','top'])await eval(load('show'))('round4/'+f)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -9 .work/round4/test; python3 - <<'PY'
+from pathlib import Path
+s=Path('.work/round2/gallery.mjs').read_text()
+s=s[:s.index('import {createServer}')] + s[s.index('const b=await'):]
+s=s.replace('await vite.listen()','').replace("vite.resolvedUrls.local[0]","'http://127.0.0.1:5205/'").replace(';await vite.close()','').replace('1.46,4.3,9.15,15.45,19.64,23.1,25.8,32,36.4,43.8','1.36,5.25,9.24,15.12,18.57,23.1,27.32,30.92,36.4,43.8').replace('2.03,7.25,14.7,16.43,19.72,26.94,33.8,35.4,36.3,54.25','2.03,3.98,10.38,14.06,19.72,26.26,33.8,37.2,43.06,55.33').replace('.work/round2/clean','.work/round4/clean')
+Path('.work/round4/gallery.mjs').write_text(s)
+PY
+node .work/round4/gallery.mjs; cd .work/round4;for f in p d;do if [ "$f" = p ];then w=86;else w=145;fi; ffmpeg -y -loglevel error -pattern_type glob -i "clean$f-*.jpg" -vf "scale=$w:-1,tile=10x3:padding=2" -frames:v 1 -q:v 2 "clean$f.jpg";done`,{yield_time_ms:50})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -14 .work/round4/test; ls -t shots/phone |head -4; git status --short; git diff --check; sips -Z 580 shots/desktop/22-ending.png --out .work/round4/finish.png >/dev/null`);await eval(load('shot'))('.work/round4/finish')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('shot'))('shots/phone/14-verse');text(await tools.write_stdin({session_id:6376,chars:'',yield_time_ms:4000}));await eval(load('show'))('round4/cleand');await eval(load('show'))('round4/cleanp')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:80808,chars:'',yield_time_ms:1000,max_output_tokens:310}));await eval(load('sh'))(`sed -n '130,189p' src/book.ts; git status --short; tail -11 .work/round4/test`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('shot'))('shots/phone/town-chase');await eval(load('shot'))('shots/phone/22-ending');await eval(load('sh'))(`head -26 src/book.ts; rg 'pageMap' src/book.ts; git diff --check`)
+
+````
+
+</details>
+
+## Astra
+
+The full mouse and touch runs each collected 24 stars and finished in about 149 seconds. Chrome measured 60 fps in all three chapters on the M4 Max. The new phone captures showed a few tree roots hanging beyond the paper, so I’ll add fold-out sheets beneath the outer scenery and move the desktop result clear of the cover border.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+from pathlib import Path
+p=Path('index.html')
+s=p.read_text().replace('      @media (max-width: 480px) {','''      @media (orientation: landscape) {
+        #result {top: 7%;}
+      }
+      @media (max-width: 480px) {''').replace('        gap: 13px;\\n        height: 42px;','        gap: 13px;\\n        height: 42px;\\n        text-shadow:0 1px 3px #301504,0 1px 7px #301504,0 0 15px #301504;')
+p.write_text(s)
+p=Path('src/book.ts')
+s=p.read_text().replace('const pageMap = paint','export const pageMap = paint')
+p.write_text(s)
+p=Path('src/scenery.ts')
+s="import {pageMap} from './book'\\n"+p.read_text()
+s=s.replace('  page.extras = (time, leaving, clock) => {','''  // A second sheet under each outer row opens from underneath the page.
+  const extensions:T.Group[]=[]
+  const sheet=matte(0xf4d29b,pageMap)
+  for(const side of [-1,1]){
+    for(const half of [-1,1]){
+      const fold=group(page.detail,half*2.39,-.025,side*2.185)
+      const tab=solid(fold,new T.BoxGeometry(4.78,.036,2.16),sheet,0,0,side*1.08)
+      tab.castShadow=false
+      extensions.push(fold)
+    }
+    const edge=group(page.detail,side*3.22,-.025,0)
+    const tab=solid(edge,new T.BoxGeometry(1.76,.036,4.36),sheet,side*.88,0,0)
+    tab.castShadow=false
+    extensions.push(edge)
+  }
+  page.extras = (time, leaving, clock) => {
+    const angle=PI*.5*(leaving?smooth((time-1.7)/.67):1-smooth((time-.61)/.64))
+    for(const fold of extensions){
+      if(fold.position.z)fold.rotation.x=angle*Math.sign(fold.position.z)
+      else fold.rotation.z=-angle*Math.sign(fold.position.x)
+    }''')
+p.write_text(s)
+PY
+.work/node_modules/.bin/prettier --single-quote --no-semi --write --print-width 105 src/scenery.ts index.html
+node_modules/.bin/tsc --noEmit --noUnusedLocals --noUnusedParameters && npm run build && npm test >.work/round4/verify 2>&1; result=$?; tail -23 .work/round4/verify; exit $result`,{yield_time_ms:1500})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -6 .work/round4/verify; git diff --check; git diff --numstat v3-flow -- TRANSCRIPT.md; git add src index.html; git diff --cached --check; git diff --cached --stat; git status --short; node .work/round4/gallery.mjs && node .work/round4/atlas.mjs top && node .work/round4/atlas.mjs top idle; cd .work/round4;for f in p d;do if [ "$f" = p ];then w=86;else w=145;fi; ffmpeg -y -loglevel error -pattern_type glob -i "clean$f-*.jpg" -vf "scale=$w:-1,tile=10x3:padding=2" -frames:v 1 -q:v 2 "new$f.jpg";done`,{yield_time_ms:250})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -n '42,71p;172,207p;247,263p' src/main.ts; sed -n '1,19p' src/course.ts; sed -n '38,99p' src/stars.ts; tail -8 .work/round4/verify; git diff --cached --check`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:60313,chars:'',yield_time_ms:5000,max_output_tokens:190}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+for(const f of ['newp','newd'])await eval(load('show'))('round4/'+f);await eval(load('sh'))(`tail -10 .work/round4/verify; git diff --cached --check`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`git commit -qm 'Reward steering with foil stars and fly through folding arches, groves and turning gears'; git add README.md scripts/flow.mjs scripts/play.mjs && git diff --cached --check; git rev-parse --short HEAD
+python3 - <<'PY'
+from pathlib import Path
+import shutil
+for code,folder in [('d','desktop'),('p','phone')]:
+ dest=Path('shots')/folder/'trailer'
+ dest.mkdir(exist_ok=True)
+ for i,shot in [('00','alley'),('01','arch'),('03','reader'),('06','lamp-arch'),('09','tower'),('11','grove'),('12','lamp-and-leaves'),('14','canopy'),('16','branches'),('20','under-the-dial'),('21','gear'),('22','ratchet'),('24','clock-hand'),('26','lamp'),('27','clockwork')]:
+  shutil.copyfile('.work/round4/clean'+code+'-'+i+'.jpg',dest/(shot+'.jpg'))
+for i,name in enumerate(['town','tree','clocks'],1):
+ for variant in ['idle','top']:
+  shutil.copyfile(f'.work/round4/{variant}{i}-30.jpg',f'shots/desktop/{name}-{variant}.jpg')
+PY
+sips -Z 580 shots/desktop/22-ending.png --out .work/round4/finalend.png >/dev/null; tail -5 .work/round4/verify; node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5206 --strictPort & server=$!; echo $server > .work/round4/latest; wait "$server"`,{yield_time_ms:900});await eval(load('shot'))('.work/round4/finalend')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(load('sh'))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('git status --short --branch; git log -3 --oneline; tail -13 .work/round4/verify; ls .work/round4/latest .work/round4/finalend.png; ls shots/desktop/trailer; cat .work/round4/server .work/round4/latest; git tag --list; curl -sf http://127.0.0.1:5206/ >/dev/null && echo preview-running',{max_output_tokens:780})
+text(await tools.write_stdin({session_id:76624,chars:'',yield_time_ms:1000,max_output_tokens:380}))
+
+````
+
+</details>
+
+## Astra
+
+The final playthroughs passed. Untouched controls collected no stars, the four delayed runs averaged 8.75 out of 24, and accurate mouse and touch runs got all 24. I’ll check the final captures and repeat the live performance measurements.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('node .work/round4/perf.mjs && node .work/round4/release.mjs',{yield_time_ms:50})
+text(load('shot'));await eval(load('sh'))('head -17 .work/round4/verify; git diff --cached --stat; git diff --cached -- README.md; git diff --check v3-flow; ls shots/phone',{max_output_tokens:1500})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('shot'))('.work/round4/finalend','shots/phone/14-verse','shots/phone/22-ending')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('git diff --cached --check && git commit -qm "Measure star pickups across steering skill levels and verify the final count"; git status --short --branch; git rev-parse HEAD; git rev-parse v3-flow; git diff --exit-code v3-flow HEAD -- TRANSCRIPT.md; git diff --check v3-flow HEAD; git log -3 --oneline; git diff --stat v3-flow HEAD; sed -n "17,25p" .work/round4/verify; cat .work/round4/perf.mjs .work/round4/release.mjs',{max_output_tokens:1550})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('for n in town-idle town-top clocks-top; do sips -Z 580 shots/desktop/$n.jpg --out .work/round4/$n.jpg >/dev/null; done')
+text(load('show'))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('show'))('round4/town-idle','round4/town-top','round4/clocks-top')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('rg -n "star|Star|reduced" src/flight.ts src/main.ts src/course.ts | head -68')
+text(await tools.write_stdin({session_id:17953,chars:'',yield_time_ms:1000,max_output_tokens:360}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:17953,chars:'',yield_time_ms:16000,max_output_tokens:450}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('kill -TERM "$(cat .work/round4/latest)" "$(cat .work/round4/server)"; git status --short --branch; git diff --quiet v3-flow HEAD -- TRANSCRIPT.md && echo transcript-unchanged')
+for(let s of [63720,68805])text(await tools.write_stdin({session_id:s,chars:'',yield_time_ms:1000,max_output_tokens:65}))
+
+````
+
+</details>
+
+## Astra
+
+Round 4 is complete. Tagged `v3-flow` and committed locally as `6fb4cae` and `f1b57b7`. The working tree is clean. The transcript is unchanged.
+
+**Steering now matters.** Each chapter has eight optional gold stars. Collecting one triggers a bell, sparks and a new light on the page. The closed book shows the final tally.
+
+| Simulated player | Stars collected |
+|---|---:|
+| Untouched | 0/24 |
+| Mouse resting at centre | 0/24 |
+| Delayed, inaccurate steering | 8.75/24 average |
+| Accurate mouse | 24/24 |
+| Accurate touch | 24/24 |
+
+**The flight scenery is denser.** Added folding arches, houses, groves, hollow turning gears, detailed clock backs and a closer robot interaction. The existing opening, camera and page turns remain intact.
+
+**Verification passed.**
+
+- First delivery within 4.8 seconds. Delayed players finished Town in 38 seconds, Tree in 42 and Clocks in 48.
+- All 19 deliveries completed with mouse, touch, keyboard and reduced motion.
+- 60 fps across all three chapters on the M4 Max in Chrome. Production download measured 2.64 MB.
+- Production build and automated tests passed. Both servers stopped.
+
+[Desktop captures](./shots/desktop) · [Phone captures](./shots/phone) · [Untouched Town](./shots/desktop/town-idle.jpg) · [All stars collected](./shots/desktop/town-top.jpg)
+
+**Weaknesses:** Brief bookshelf views remain on sharp turns. Reduced motion awards stars at fixed waypoints, making it easier. Phone testing used Chrome emulation. The accurate automated player is more precise than most humans.
+
+Nothing pushed, deployed or posted.

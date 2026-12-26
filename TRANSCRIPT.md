@@ -6226,3 +6226,866 @@ Round 4 is complete. Tagged `v3-flow` and committed locally as `6fb4cae` and `f1
 **Weaknesses:** Brief bookshelf views remain on sharp turns. Reduced motion awards stars at fixed waypoints, making it easier. Phone testing used Chrome emulation. The accurate automated player is more precise than most humans.
 
 Nothing pushed, deployed or posted.
+
+## Prompt
+
+Round 4 is live and looks wonderful. One short fix round before we share the link. A first-time player opened it and asked "how do I even play this?" Pull nothing; the parent agent's transcript commit is already in your local main. Keep this small.
+
+1. BLACK SCREEN ON PHONES. At 390x844 (touch, mobile emulation, production build) the view is almost entirely black for a moment during the first camera dive, about 6.5 s after load, with only the HUD and hint visible. The camera is probably passing through or facing something close, perhaps one of the new arches or houses. Reproduce it with consecutive frames of every level's dive and of every pull-back, in portrait and landscape, and fix the cause. Add a check that fails if any dive or pull-back frame is mostly black.
+
+2. NOBODY KNOWS HOW TO PLAY. The hint shows only on that black frame, then disappears as soon as the plane starts. Teach it in the first seconds without a wall of text:
+   - Phone: "Drag anywhere to steer" with a small moving thumb mark showing the gesture. Desktop: "Move the mouse to steer" (arrow keys also work).
+   - Keep it on screen, clearly readable, until the player has really steered for about a second, or caught the first star. It must not vanish just because the plane is moving. It returns if nobody has steered for about 8 seconds in the first level.
+   - Then one short follow-up at the first ring: "Fly through the ring to deliver a letter". Then nothing more.
+   - Respect reduced motion, and make sure the hint never covers the plane or the ring.
+
+3. Rerun the full tests, commit locally, tag the previous state `v4-stars`. Same limits: no deploy, push or posting, no secrets in output, stop servers by captured PID. Report briefly.
+
+## Astra
+
+I’ll tag the current build, then trace the black frames and the hint timing. The goal is to make the first flight clear without changing how the game plays.
+
+<details><summary>Ran: exec</summary>
+
+````
+text(load('dir'));text(load('sh'))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+store('dir','./');store('sh',`async(cmd,opts={})=>{let r=await tools.exec_command({cmd,workdir:load('dir'),...opts});text(r.output);if(r.session_id)text(r.session_id)}`);await eval(load('sh'))(`git status --short --branch; git log -3 --oneline; git tag --list; if [ -f AGENTS.md ]; then cat AGENTS.md; fi; rg -i 'pop-up-town' <private path> | head -2; grep -ril "pop-up-town" <private path> <private path> ~/Personal/writing/AGENTS.md 2>/dev/null | wc -l`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`git tag v4-stars && git rev-parse v4-stars; cat src/main.ts; cat scripts/play.mjs`,{max_output_tokens:5700})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat src/stage.ts | head -165; sed -n '1,95p;218,276p;330,415p' src/flight.ts; rg -n 'camera|blend|steer|pointer|keys|started|hint' src/course.ts; rg -n 'hint|media|main|font|canvas' index.html; cat package.json; rg -n 'hint|pause' scripts/flow.mjs; mkdir -p .work/r5; npm run build >.work/r5/build && node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5207 --strictPort & p=$!; echo $p >.work/r5/oldpid; wait "$p"`,{yield_time_ms:150})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text((await tools.write_stdin({session_id:68390,chars:'',yield_time_ms:1000,max_output_tokens:4600})).output)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed -n '355,470p' src/course.ts; cat scripts/flow.mjs; sed -n '1,58p;140,228p' index.html; sed -n '190,345p' src/stage.ts; cat .work/r5/oldpid; ps -p $(cat .work/r5/oldpid) -o comm=`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > .work/r5/capture.mjs <<'EOF'
+import {chromium} from 'playwright'
+import fs from 'node:fs'
+const b = await chromium.launch({channel:'chrome',args:['--enable-gpu']})
+try {
+for(const portrait of [true,false]){
+ const w=portrait?390:844,h=portrait?844:390
+ const page=await b.newPage({viewport:{width:w,height:h},isMobile:true,hasTouch:true,deviceScaleFactor:2})
+ await page.addInitScript(()=>{window.requestAnimationFrame=f=>{window.next=f;return 1}})
+ await page.goto('http://127.0.0.1:5207/',{waitUntil:'networkidle'})
+ await page.waitForFunction(()=>typeof window.next==='function',null,{polling:50})
+ const out = await page.evaluate(()=>{
+  const src=document.querySelector('canvas'), off=document.createElement('canvas')
+  off.width=Math.round(innerWidth/4); off.height=Math.round(innerHeight/4)
+  const ctx=off.getContext('2d',{willReadFrequently:true})
+  let elapsed=100, level=0, stage='', i=0
+  window.tick=()=>{
+    elapsed+=stage?1000/60:1000/15
+    window.next(elapsed)
+    const info=document.querySelector('#info'),count=document.querySelector('#count').textContent
+    if(!stage && !info.hidden && !count.startsWith('0')) {
+     if(count==='6 / 6'||count==='7 / 7'){stage='out';i=0}
+    }else if(!stage && !info.hidden && count.startsWith('0') && level!==['The Town','The Tree','The Clocks'].indexOf(document.querySelector('#name').textContent)+1){
+      stage='in';level++;i=0
+    }
+    if(!stage)return
+    ctx.drawImage(src,0,0,off.width,off.height)
+    const {data}=ctx.getImageData(0,0,off.width,off.height)
+    let dark=0, bright=0, sum=0
+    for(let j=0;j<data.length;j+=4){
+     const l=(data[j]*.299+data[j+1]*.587+data[j+2]*.114)
+     if(l<32)dark++
+     if(l>80)bright++
+     sum+=l
+    }
+    const n=data.length/4,name=level+stage
+    const result={name,i,dark:dark/n,bright:bright/n,mean:sum/n,url:off.toDataURL('image/jpeg',.83).split(',')[1]}
+    if(++i>=(stage==='in'?138:190))stage=''
+    return result
+  }
+  return [innerWidth,innerHeight]
+ })
+ console.log(out)
+ let last='',done=false
+ for(let j=0;j<200&&!done;j++){
+ const frames=await page.evaluate(()=>{const a=[];for(let i=0;i<42;i++){const f=window.tick();if(f)a.push(f)}return a})
+ for(const f of frames){
+  if(f.name===last&&f.i===0) continue
+  last=f.name
+  const path='.work/r5/'+process.argv[2]+'-'+w+'-'+f.name
+  fs.mkdirSync(path,{recursive:true})
+  fs.writeFileSync(path+'/'+f.i+'.jpg',Buffer.from(f.url,'base64'))
+  delete f.url
+  fs.appendFileSync(path+'/log',JSON.stringify(f)+'\\n')
+  if(f.i===(f.name.endsWith('in')?137:189)){
+   console.log(path)
+   if(f.name==='3out')done=true
+  }
+ }
+ }
+ await page.close()
+}
+}finally{await b.close()}
+EOF
+sed -i '' "s/if(count==='6 \\/ 6'||count==='7 \\/ 7')/if(outLevel!==level \\&\\& (count==='6 \\/ 6'||count==='7 \\/ 7'))/; s/stage='out';i=0/outLevel=level;stage='out';i=0/;s/level=0, stage/level=0, outLevel=0, stage/" .work/r5/capture.mjs
+node .work/r5/capture.mjs baseline`,{yield_time_ms:100})
+
+````
+
+</details>
+
+## Astra
+
+I found a likely cause in the room geometry. The bookshelves behind the player appear while the portrait camera is still outside them. I’m checking the rendered frames to confirm where the view gets blocked.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`ls .work/r5; tail -1 .work/r5/baseline-390-1in/log; head -14 src/course.ts; cat src/course.ts | sed -n '175,209p'; which magick; python3 -c 'from PIL import Image'`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`which ffmpeg; ls -a .work | head -50; cat >.work/r5/stats.py <<'EOF'
+from pathlib import Path
+import json,sys
+for path in sorted(Path('.work/r5').glob(sys.argv[1]+'-*/log')):
+ frames=list(map(json.loads,path.read_text().splitlines()))
+ worst=max(frames,key=lambda f:f['dark'])
+ print(path.parent.name,len(frames), 'worst', worst['i'],'dark %',round(100*worst['dark']), 'bright %',round(100*min(f['bright'] for f in frames),1),'min mean',round(min(f['mean'] for f in frames)), 'bad', [f['i'] for f in frames if f['dark']>.78][:32])
+EOF
+python3 .work/r5/stats.py baseline`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+store('view',`async(...ns)=>{for(let n of ns)image((await tools.view_image({path:load('dir')+'/.work/r5/'+n+'.jpg'})).image_url)}`)
+await eval(load('sh'))(`cat >.work/r5/montage <<'EOF'
+for kind in 1in 1out 2in 2out 3in 3out; do
+ f=.work/r5/$1-390-$kind
+ case $kind in *in) start=59;; *) start=79;; esac
+ ffmpeg -loglevel error -start_number $start -i "$f/%d.jpg" -vf "select=not(mod(n\\,4)),tile=10x1" -frames:v 1 -q:v 2 -y "$f.jpg"
+done
+EOF
+bash .work/r5/montage baseline; python3 .work/r5/stats.py baseline | tail -2; cat .work/package.json; sed -n '168,205p' src/flight.ts; sed -n '15,40p' src/course.ts`)
+await eval(load('view'))('baseline-390-1in','baseline-390-2out')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+p='src/stage.ts'
+s=open(p).read().replace('  const surround = group(world)','  const surround = group(world)\\n  const front = group(surround)').replace('    const side = group(surround)','    const side = j === 2 ? front : group(surround)').replace('    surround.visible = blend > 0.55','    surround.visible = blend > 0.55\\n    // Portrait starts outside the room. Cut away the front wall until the camera is inside.\\n    front.visible = camera.position.z < 6.5')
+open(p,'w').write(s)
+PY
+npm run build >.work/r5/build && node .work/r5/capture.mjs fix >.work/r5/fixlog && python3 .work/r5/stats.py fix`,{yield_time_ms:200})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat .work/r5/fixlog; python3 .work/r5/stats.py fix; sed -n '110,171p;271,320p;448,500p' src/flight.ts; cat src/course.ts | sed -n '238,325p'; git status --short`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('bash .work/r5/montage fix')
+await eval(load('view'))('fix-390-1out','fix-390-1in','fix-390-2out','fix-390-3in')
+
+````
+
+</details>
+
+## Astra
+
+I reproduced the blackout on all six portrait transitions. The front bookshelf blocked the entire view for 6–14 frames each time. Hiding that wall until the camera is inside cleared all six, and the landscape frames stayed clear. I’ll add a pixel check for each frame and test the hints against real steering input.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat > scripts/transitions.mjs <<'EOF'
+import assert from 'node:assert/strict'
+
+export async function checkTransitions(browser, url) {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const page = await browser.newPage({
+      viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    })
+    await page.goto(url + '?debug', { waitUntil: 'networkidle' })
+    const results = await page.evaluate(async () => {
+      book.pause(true)
+      // Sample WebGL immediately after its animation callback, before the buffer
+      // is cleared. Reading just the canvas excludes the bright HTML controls.
+      const src = document.querySelector('canvas')
+      const thumb = document.createElement('canvas')
+      thumb.width = Math.round(innerWidth / 8)
+      thumb.height = Math.round(innerHeight / 8)
+      const ctx = thumb.getContext('2d', { willReadFrequently: true })
+      const results = []
+      for (let level = 1; level <= 3; level++) {
+        book.jump(level)
+        for (const phase of ['fly','lit']) {
+          if (phase === 'lit') {
+            for (let i = 0; i < 800 && book.state.phase === 'fly'; i++) book.advance(0.1)
+          }
+          if (book.state.phase !== phase) throw Error('Missing transition ' + phase)
+          let worst = 0, frame = 0
+          const frames = phase === 'fly' ? 138 : 190
+          for (let i = 0; i < frames; i++) {
+            book.advance(1 / 60)
+            await new Promise(requestAnimationFrame)
+            ctx.drawImage(src, 0, 0, thumb.width, thumb.height)
+            const { data } = ctx.getImageData(0, 0, thumb.width, thumb.height)
+            let black = 0
+            for (let j = 0; j < data.length; j += 4) {
+              if (0.299 * data[j] + 0.587 * data[j+1] + 0.114 * data[j+2] < 32) black++
+            }
+            const fraction = black / (data.length / 4)
+            if (fraction > worst) { worst = fraction; frame = i }
+          }
+          results.push({ level, phase, frames, worst, frame })
+        }
+      }
+      return results
+    })
+    for (const r of results) assert(r.worst < 0.85, 'Black frame ' + width + ' ' + JSON.stringify(r))
+    console.log(width, 'transition frames checked', results.reduce((sum,r)=>sum+r.frames,0))
+    await page.close()
+  }
+}
+EOF
+sed -i '' "/import { checkFlow }/a\\
+import { checkTransitions } from './transitions.mjs'
+/await checkFlow(browser/a\\
+  await checkTransitions(browser, server.resolvedUrls.local[0])
+" scripts/play.mjs
+git diff --stat
+node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5208 --strictPort & p=$!; echo $p >.work/r5/devpid; wait "$p"`,{yield_time_ms:100})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+p='scripts/play.mjs'
+s=open(p).read().replace("import { checkFlow }", "import { checkTransitions } from './transitions.mjs'\\nimport { checkFlow }").replace('  await checkFlow(browser', '  await checkTransitions(browser, server.resolvedUrls.local[0])\\n  await checkFlow(browser')
+open(p,'w').write(s)
+p='scripts/transitions.mjs'
+s=open(p).read().replace("i < 800 && book.state.phase === 'fly'; i++) book.advance(0.1)", "i < 4800 && book.state.phase === 'fly'; i++) book.advance(1 / 60)")
+open(p,'w').write(s)
+PY
+.work/node_modules/.bin/prettier --single-quote --print-width 100 --no-semi --write scripts/transitions.mjs
+cat >.work/r5/check.mjs <<'EOF'
+import {chromium} from 'playwright'
+import {checkTransitions} from '../../scripts/transitions.mjs'
+const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
+try{await checkTransitions(b,'http://127.0.0.1:5208/')}finally{await b.close()}
+EOF
+node .work/r5/check.mjs`,{yield_time_ms:100})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:88318,chars:'',yield_time_ms:1000,max_output_tokens:400}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:88318,chars:'',yield_time_ms:1000,max_output_tokens:250}))
+
+````
+
+</details>
+
+## Astra
+
+The new regression check passed across 1,968 consecutive frames. I’m now separating steering input from automatic flight so a parked mouse or a moving plane can’t dismiss the instructions.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`git add scripts/transitions.mjs scripts/play.mjs src/stage.ts && git diff --cached --check && git commit -qm 'Keep the front shelf clear of portrait camera sweeps and check every transition frame'; sed -n '85,145p' index.html; head -12 scripts/play.mjs`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat >.work/r5/edit.py <<'PY'
+p='src/flight.ts'
+s=open(p).read().replace("  function aim(e: PointerEvent) {","  let motion = 0\\n  function aim(e: PointerEvent) {\\n    const x = (e.clientX / innerWidth) * 2 - 1, y = 1 - (e.clientY / innerHeight) * 2\\n    if (x !== pointer.x || y !== pointer.y) motion = 0.22").replace("    pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)","    pointer.set(x, y)").replace("    keys.clear()\\n", "    keys.clear()\\n    motion = 0\\n")
+s=s.replace("}\\nconst routes = [","""  // Bridge short gaps between pointer events, but never count a parked cursor.
+  return (dt: number) => {
+    motion = Math.max(0, motion - dt)
+    return motion > 0 || [...keys].some((code) => /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(code))
+  }
+}
+const routes = [""")
+s=s.replace("    get stars() {","    get starTarget() {\\n      return prize.visible\\n    },\\n    get stars() {")
+open(p,'w').write(s)
+p='src/main.ts'
+s=open(p).read().replace("const titles =", """const hint = el('hint')
+const touch = matchMedia('(pointer:coarse)').matches
+const steerText = touch ? 'Drag anywhere to steer' : 'Move the mouse to steer'
+let practice = 0, idle = 0, ringUntil = 0
+const titles =""").replace("  shownStars = -1\\n  level", "  shownStars = -1\\n  practice = idle = ringUntil = 0\\n  level")
+s=s.replace("controls(wake)","const steering = controls(wake)")
+s=s.replace("function step(dt: number) {","""function lesson(dt: number) {
+  const moved = steering(dt)
+  if (level !== 0 || phase !== 'fly') return ''
+  if (reduced || pilot.started) {
+    if (moved) {
+      idle = 0
+      practice += dt
+    } else idle += dt
+    if (idle >= 8) practice = 0
+    if (pilot.stars > 0 && pilot.stars > shownStars) {
+      practice = 1
+      idle = 0
+    }
+  }
+  if (practice < 1) return steerText
+  if (!ringUntil && pilot.ring.visible && !pilot.starTarget) ringUntil = clock + 2.8
+  return clock < ringUntil ? 'Fly through the ring to deliver a letter' : ''
+}
+function step(dt: number) {""")
+s=s.replace("  if (shownStars !== pilot.stars) {","  const tip = lesson(dt)\\n  if (shownStars !== pilot.stars) {")
+a=s.index('  const line =\\n    clock < until')
+b=s.index('  return focus',a)
+s=s[:a]+"""  const line = clock < until ? verse : tip
+  if (lastLine !== line) {
+    hint.textContent = line
+    hint.classList.toggle('lesson', !!tip)
+    hint.classList.toggle('drag', touch && line === steerText)
+    lastLine = line
+  }
+"""+s[b:]
+open(p,'w').write(s)
+p='index.html'
+s=open(p).read().replace("      #again {\\n        width: auto;", """      #hint.lesson:not(:empty) {
+        display: flex;
+        align-items: center;
+        padding: 9px 17px;
+        border: 1px solid #ffdd9570;
+        border-radius: 24px;
+        background: #21120ceb;
+        box-shadow: 0 3px 12px #17090442;
+        font-size: clamp(16px, 4.5vw, 20px);
+        text-wrap: balance;
+      }
+      #hint.drag::before {
+        content: '';
+        width: 13px;
+        height: 13px;
+        margin: 0 22px 0 9px;
+        border-radius: 50%;
+        background: #ffe1a0;
+        box-shadow: 0 0 0 4px #ffe1a044;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #hint.drag::before {
+          animation: drag 1.6s ease-in-out infinite;
+        }
+        @keyframes drag {
+          0%, 100% { transform: translate(-9px, 2px); }
+          50% { transform: translate(9px, -2px); }
+        }
+      }
+      #again {
+        width: auto;""")
+open(p,'w').write(s)
+PY
+python3 .work/r5/edit.py
+cat >.work/r5/hints.mjs <<'EOF'
+import {chromium} from 'playwright'
+const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
+try{
+for(const [width,height,reduced=false] of [[390,844],[844,390],[1280,720],[320,568],[390,844,true],[844,390,true],[1440,900,true]]){
+ const page=await b.newPage({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000,reducedMotion:reduced?'reduce':'no-preference'})
+ await page.goto('http://127.0.0.1:5208/?debug',{waitUntil:'networkidle'})
+ const name=width+(reduced?'r':'')
+ for(const mode of ['still','press','wild','active']){
+ let result=await page.evaluate(({reduced,mode})=>{
+  book.pause(true);book.jump(1)
+  const h=document.querySelector('#hint'),c=document.querySelector('canvas'),stats=[],hits=[]
+  let last='',max=0, pyMax=0,move=0
+  for(let i=0;i<2500;i++){
+    const s=book.state
+    if(s.phase!=='fly')break
+    if(i%8===0&&(mode==='active'||(mode==='press'&&i<195)||mode==='wild')){
+      const x=mode==='wild'?innerWidth*(.5+.48*Math.cos(i*.02)):s.x
+      const y=mode==='wild'?innerHeight*(.5+.48*Math.sin(i*.07)):s.y
+      c.dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:'mouse'}))
+    }
+    book.advance(1/60)
+    const {top,bottom}=h.getBoundingClientRect()
+    if(h.textContent!==last){stats.push([i,h.textContent.slice(0,4)]);last=h.textContent}
+    if(!last)continue
+    const {ringEnd,planeEnd,ringStart,planeStart}=book.state
+    if((ringEnd>top&&ringStart<bottom)||(planeEnd>top&&planeStart<bottom)){
+      hits.push([i,Math.round(ringEnd),Math.round(planeEnd),Math.round(top)])
+    }
+    max=Math.max(max,ringEnd)
+    pyMax=Math.max(pyMax,planeEnd)
+  }
+  return {stats,hits:hits.length,first:hits[0],last:hits.at(-1),max:Math.round(max),pyMax:Math.round(pyMax)}
+ },{reduced,mode})
+ if(result.hits||mode==='active')console.log(name,mode,JSON.stringify(result))
+ }
+ await page.evaluate(()=>{book.jump(1);book.advance(2.83)})
+ await page.waitForTimeout(80)
+ await page.screenshot({path:'.work/r5/hint'+name+'.jpg'})
+ await page.close()
+}
+}finally{await b.close()}
+EOF
+python3 - <<'PY'
+p='src/main.ts'
+s=open(p).read().replace('          planeNdc:','''          ringEnd: pilot.ring.visible ? (1 - rim.y + radius)*innerHeight/2 : 0,
+          ringStart: pilot.ring.visible ? (1 - rim.y - radius)*innerHeight/2 : 0,
+          planeEnd: (1 - ndc.y + .21)*innerHeight/2,
+          planeStart: (1 - ndc.y - .21)*innerHeight/2,
+          planeNdc:''
+… (cut)
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('cat .work/r5/hint-log; ls .work/r5/hint*')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('view'))('hint390','hint844');await eval(load('sh'))('cat .work/r5/hint-log')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('tail -11 .work/r5/hint-log')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+p='index.html'
+s=open(p).read().replace('      #hint.drag::before {\\n        content:',"""      /* The chase camera reserves the HUD row above the ring. */
+      @media (min-width: 600px) {
+        #hint.lesson {
+          top: 0;
+          bottom: auto;
+          left: calc(50% + clamp(0px, 540px - 50vw, 82px));
+        }
+      }
+      @media (min-width: 600px) and (max-width: 780px) {
+        #hint.lesson:not(:empty) {
+          font-size: 16px;
+          padding-inline: 11px;
+          left: calc(50% + 60px);
+        }
+        #info {
+          font-size: 16px;
+          gap: 7px;
+        }
+        #count,
+        #stars {
+          letter-spacing: 0;
+          font-size: 14px;
+        }
+      }
+      #hint.drag::before {
+        content:""")
+open(p,'w').write(s)
+PY
+node .work/r5/hints.mjs >.work/r5/hint2; cat .work/r5/hint2`,{yield_time_ms:100})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('cat .work/r5/hint2; git diff --stat; cat scripts/transitions.mjs')
+await eval(load('view'))('hint844','hint1280')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`sed "s/\\[\\[390,844\\].*1440,900,true\\]\\]/[[568,320],[480,680],[600,390],[595,600],[390,844,true]]/;s/2.83/3.95/;s/\\['still','press','wild','active'\\]/['still','wild','active']/" .work/r5/hints.mjs >.work/r5/more.mjs
+node .work/r5/more.mjs >.work/r5/morelog; cat .work/r5/morelog`,{yield_time_ms:100})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat .work/r5/morelog; git diff src/main.ts src/flight.ts`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('view'))('hint600','hint568')
+
+````
+
+</details>
+
+## Astra
+
+The hint stayed visible through hands-off play, returned after eight seconds of inactivity, and showed the delivery instruction once. Testing smaller screens also caught a layout issue where a low ring could overlap the text. I’m adjusting that spacing before the full rerun.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+p='index.html'
+s=open(p).read().replace('min-width: 600px','min-width: 560px').replace('      #hint.drag::before {\\n        content:', '''      @media (min-width: 560px) and (max-width: 650px) {
+        main:has(.lesson) #name {
+          display: none;
+        }
+        #hint.lesson:not(:empty) {
+          left: calc(50% + 16px);
+        }
+      }
+      #hint.drag::before {
+        content:''')
+open(p,'w').write(s)
+p='src/course.ts'
+s=open(p).read().replace("  const marker = document.getElementById('edge')!", "  const marker = document.getElementById('edge')!\\n  const lesson = document.getElementById('hint')!")
+s=s.replace('    const margin = Math.max(','''    const bottom = innerWidth < 560 && lesson.classList.contains('lesson') ? 100 : 26
+    const margin = Math.max(''').replace('-y / (halfH - 26 - radius),','-y / Math.max(1, halfH - bottom - radius),')
+open(p,'w').write(s)
+p='src/flight.ts'
+s=open(p).read().replace("return motion > 0 || [...keys].some((code) => /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(code))","return motion > 0 || (keys.size > 0 && [...keys].some((code) => /^(Arrow|Key[WASD])/.test(code)))")
+open(p,'w').write(s)
+PY
+sed "s/book.advance(3.95)/book.advance(2.5);window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowLeft'}));book.advance(1.4);window.dispatchEvent(new KeyboardEvent('keyup',{code:'ArrowLeft'}))/" .work/r5/more.mjs >.work/r5/more2.mjs
+node .work/r5/more2.mjs >.work/r5/morelog2; cat .work/r5/morelog2`,{yield_time_ms:100})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('cat .work/r5/morelog2; tail -9 .work/r5/more2.mjs')
+await eval(load('view'))('hint568','hint480','hint595')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`python3 - <<'PY'
+p='src/main.ts'
+s=open(p).read()
+s=s[:s.index('          ringEnd:')]+s[s.index('          planeNdc:'):]
+open(p,'w').write(s)
+p='scripts/play.mjs'
+s=open(p).read().replace("    await page.locator('#audio').click()", """    if (capture) {
+      const steer = phone ? 'Drag anywhere to steer' : 'Move the mouse to steer'
+      const hint = () => page.locator('#hint').textContent()
+      await page.evaluate(() => { book.jump(1); book.advance(3.7) })
+      assert.equal(await hint(), steer)
+      await page.keyboard.down('ArrowLeft')
+      await page.evaluate(() => book.advance(0.5))
+      assert.equal(await hint(), steer)
+      await page.evaluate(() => book.advance(0.6))
+      await page.keyboard.up('ArrowLeft')
+      assert.equal(await hint(), 'Fly through the ring to deliver a letter')
+      await page.evaluate(() => book.advance(7.7))
+      assert.equal(await hint(), '')
+      await page.evaluate(() => book.advance(0.4))
+      assert.equal(await hint(), steer)
+      await page.keyboard.down('ArrowRight')
+      await page.evaluate(() => book.advance(1.1))
+      await page.keyboard.up('ArrowRight')
+      assert.equal(await hint(), '')
+    }
+    await page.locator('#audio').click()""",1)
+open(p,'w').write(s)
+PY
+.work/node_modules/.bin/prettier --single-quote --print-width 100 --no-semi --write src/main.ts src/flight.ts scripts/play.mjs
+git diff --stat
+npm run build >.work/r5/build && npm test >.work/r5/test 2>&1; statuscode=$?; tail -20 .work/r5/test; exit "$statuscode"`,{yield_time_ms:200})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat .work/r5/build; git diff --stat; git status --short; cat .work/r5/test | tail -4; sed -n '20,85p' scripts/play.mjs; sed -n '18,65p' src/flight.ts; git diff src/course.ts`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`git diff -- src/flight.ts src/main.ts | tail -155`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -10 .work/r5/test; git status --short; cat .work/r5/oldpid .work/r5/devpid; node .work/r5/capture.mjs final > .work/r5/finallog && python3 .work/r5/stats.py final`,{yield_time_ms:200})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`cat >.work/r5/live.mjs <<'EOF'
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
+try{
+for(const [width,height,reduce] of [[390,844,false],[390,844,true],[1280,720,false]]){
+ const phone=width===390
+ const p=await b.newPage({viewport:{width,height},hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?2:1,reducedMotion:reduce?'reduce':'no-preference'})
+ await p.goto('http://127.0.0.1:5207/',{waitUntil:'networkidle'})
+ const hint=p.locator('#hint'),start=phone?'Drag anywhere to steer':'Move the mouse to steer'
+ await hint.waitFor()
+ assert.equal(await hint.textContent(),start)
+ const motion=await hint.evaluate(el=>getComputedStyle(el,'::before').animationName)
+ assert.equal(motion,phone&&!reduce?'drag':'none')
+ await p.waitForTimeout(2440)
+ assert.equal(await hint.textContent(),start)
+ if (!reduce) {
+ await p.screenshot({path:'.work/r5/live'+width+'.jpg',scale:'css'})
+ const session=await p.context().newCDPSession(p)
+ for(let i=0;i<31;i++){
+  const x=width*(.3+.1*Math.sin(i/6)),y=height*(.47+.05*Math.cos(i/6))
+  if(phone)await session.send('Input.dispatchTouchEvent',{type:i===0?'touchStart':'touchMove',touchPoints:[{x,y}]})
+  else await p.mouse.move(x,y)
+  await p.waitForTimeout(38)
+ }
+ if(phone)await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ await p.getByText('Fly through the ring to deliver a letter',{exact:true}).waitFor({timeout:3500})
+ await p.screenshot({path:'.work/r5/ring'+width+'.jpg',scale:'css'})
+ }
+ console.log({width,height,reduce,motion,tip:await hint.textContent()})
+ await p.close()
+}
+}finally{await b.close()}
+EOF
+tail -20 .work/r5/test; cat .work/r5/finallog`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:82281,chars:'',yield_time_ms:1000,max_output_tokens:465}))
+await eval(load('sh'))('node .work/r5/live.mjs',{yield_time_ms:100})
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('tail -23 .work/r5/test; ls .work/r5/live*.jpg; git diff --check')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:13814,chars:'',yield_time_ms:1000,max_output_tokens:350}))
+await eval(load('sh'))('tail -24 .work/r5/test')
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('view'))('live390','ring390')
+text(await tools.write_stdin({session_id:13814,chars:'',yield_time_ms:1000,max_output_tokens:250}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))('tail -24 .work/r5/test; git diff --quiet v4-stars -- TRANSCRIPT.md && echo transcript-unchanged; git diff --stat v4-stars')
+
+````
+
+</details>
+
+## Astra
+
+The production build passed the portrait and landscape frame checks. I also verified the hints with a live touch drag and mouse movement, and confirmed the thumb mark stays still with reduced motion. The full playthrough suite is running now.
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`tail -10 .work/r5/test; cat .work/r5/oldpid .work/r5/devpid; git diff -U0 src/flight.ts | head -35; git log -2 --oneline`)
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`kill -TERM "$(cat .work/r5/oldpid)" "$(cat .work/r5/devpid)"; cat >.work/r5/trim.py <<'PY'
+import subprocess
+for file,begin,end in [('src/flight.ts', 'const routes = [', '    get starTarget()'), ('src/main.ts','  const blend = chase','  page.detail.visible')]:
+ s=open(file).read()
+ orig=subprocess.check_output(['git','show','HEAD:'+file],text=True)
+ s=s[:s.index(begin)]+orig[orig.index(begin):orig.index('    get stars()' if file.endswith('flight.ts') else end)]+s[s.index(end):]
+ open(file,'w').write(s)
+PY
+tail -8 .work/r5/test`)
+for(let id of [68390,58282])text(await tools.write_stdin({session_id:id,chars:'',yield_time_ms:1000,max_output_tokens:50}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+text(await tools.write_stdin({session_id:93495,chars:'',yield_time_ms:20000,max_output_tokens:475}))
+
+````
+
+</details>
+
+<details><summary>Ran: exec</summary>
+
+````
+await eval(load('sh'))(`set -e; shasum dist/assets/index-*.js dist/index.html >.work/r5/tested.hash; python3 .work/r5/trim.py; npm run build >.work/r5/finalbuild; shasum -c .work/r5/tested.hash; git diff --stat; git add index.html scripts/play.mjs src/course.ts src/main.ts src/flight.ts; git diff --cached --check; git commit -qm 'Teach steering from player input and introduce delivery at the first ring'; git diff --check v4-stars HEAD; git diff --exit-code v4-stars HEAD -- TRANSCRIPT.md; git log -3 --oneline; git status --short --branch; git rev-parse v4-stars; git rev-parse HEAD`)
+
+````
+
+</details>
+
+## Astra
+
+Fixed both issues and tagged the previous build `v4-stars`.
+
+- **Black screen:** The front bookshelf blocked the camera. All 1,968 transition frames now pass the new regression check across portrait and landscape.
+- **Onboarding:** Steering instructions remain until actual input or a star pickup, return after eight seconds of inactivity, and introduce delivery once. The phone gesture respects reduced motion.
+
+Production build and full playthrough tests passed. Phone verification used Chrome emulation.
+
+Local commits `b130232` and `68034ad`. Working tree clean, servers stopped, nothing pushed or deployed.

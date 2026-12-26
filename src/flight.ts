@@ -1,158 +1,302 @@
 import * as T from 'three'
-import {world,glow,group,v,add,solid,matte,model,PI,sin,cos,clamp,smooth,mix,disc,type Assets} from './art'
-import {camera} from './stage'
-import type {Chapter} from './worlds'
+import {
+  world,
+  glow,
+  group,
+  v,
+  solid,
+  model,
+  PI,
+  sin,
+  cos,
+  clamp,
+  smooth,
+  mix,
+  disc,
+  type Assets,
+} from './art'
+import { camera } from './stage'
+import type { Chapter } from './worlds'
 
-const keys=new Set<string>()
-const pointer=new T.Vector2()
-let aiming=false
-export function controls(wake:()=>void){
- const canvas=document.querySelector('canvas')!
- function aim(e:PointerEvent){
- pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
- aiming=true
- }
- canvas.onpointerdown=e=>{wake();canvas.setPointerCapture(e.pointerId);aim(e)}
- canvas.onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')aim(e)}
- window.addEventListener('keydown',e=>{wake();keys.add(e.code);aiming=false})
- window.addEventListener('keyup',e=>keys.delete(e.code))
- window.addEventListener('blur',()=>{keys.clear();aiming=false})
+const keys = new Set<string>()
+const pointer = new T.Vector2()
+let aiming = false
+export function controls(wake: () => void) {
+  const canvas = document.querySelector('canvas')!
+  function aim(e: PointerEvent) {
+    pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+    aiming = true
+  }
+  canvas.onpointerdown = (e) => {
+    wake()
+    canvas.setPointerCapture(e.pointerId)
+    aim(e)
+  }
+  canvas.onpointermove = (e) => {
+    if (e.buttons || e.pointerType === 'mouse') aim(e)
+  }
+  window.addEventListener('keydown', (e) => {
+    wake()
+    keys.add(e.code)
+    aiming = false
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('blur', () => {
+    keys.clear()
+    aiming = false
+  })
 }
-const routes=[
- [[-1.04,1.41],[-2.61,2.53]],
- [[-1.99,3.24],[.12,2.61],[2.27,3.35]],
- [[2.68,1.01],[.73,2.82],[-2.24,1.57]],
- [[-2.34,3.73],[.13,3.08],[2.07,4.32],[1.02,1.34]],
- [[1.84,3.29],[-.02,1.07],[-2.66,3.77]],
- [[.28,4.85],[2.57,2.61],[-.42,1.19],[-2.47,3.38]]
+const routes = [
+  [
+    [-1.04, 1.41],
+    [-2.61, 2.53],
+  ],
+  [
+    [-1.99, 3.24],
+    [0.12, 2.61],
+    [2.27, 3.35],
+  ],
+  [
+    [2.68, 1.01],
+    [0.73, 2.82],
+    [-2.24, 1.57],
+  ],
+  [
+    [-2.34, 3.73],
+    [0.13, 3.08],
+    [2.07, 4.32],
+    [1.02, 1.34],
+  ],
+  [
+    [1.84, 3.29],
+    [-0.02, 1.07],
+    [-2.66, 3.77],
+  ],
+  [
+    [0.28, 4.85],
+    [2.57, 2.61],
+    [-0.42, 1.19],
+    [-2.47, 3.38],
+  ],
 ]
-export const townRoutes=routes
-export function flight(a:Assets){
- const rig=group(world)
- const plane=model(rig,a.plane)
- plane.scale.setScalar(.57)
- plane.material.emissive.setRGB(.49,.021,.006)
- const halo=glow(rig,0,0,-.11,1.04,0xff7b32,.38)
- const ring=group(world)
- const rim=solid(ring,new T.TorusGeometry(.242,.021,8,54),new T.MeshBasicMaterial({color:0xffe392}))
- rim.castShadow=false
- solid(ring,new T.TorusGeometry(.295,.004,5,54),new T.MeshBasicMaterial({color:0xffcc52}))
- glow(ring,0,0,.01,1.43,0xffaf26,.51)
- const jewel=group(ring)
- for(const r of [0,PI/2]){
- const o=solid(jewel,new T.OctahedronGeometry(.122),new T.MeshBasicMaterial({color:0xfff4bb}))
- o.scale.set(.25,1,.25);o.rotation.z=r
- }
- const mail=model(ring,a.letter)
- mail.rotation.x=PI/2;mail.position.z=.04;mail.scale.setScalar(.179)
- mail.material.emissive.setRGB(.19,.082,.015)
- const dots=Array.from({length:18},()=>glow(world,0,0,0,.065,0xffce6e,1,disc))
- const trail=Array.from({length:19},()=>glow(world,0,0,0,.052,0xffe5a1,1,disc))
- const sparks=Array.from({length:23},()=>glow(world,0,0,0,.062,0xffbc49,1,disc))
- const pos=v(),velocity=v(),goal=v(),wish=v(),last=v(),burst=v()
- const forward=v(),up=v(),right=v(),basis=new T.Matrix4(),attitude=new T.Quaternion(),ray=new T.Raycaster()
- let index=0,step=0,lock=0,flash=0,shield=0,bounces=0,started=false,mailbox=false
- let page:Chapter,path:number[][][]
- function target(){
- mailbox=step===path[index].length
- const dest=page.destinations[index].pos
- if(mailbox)goal.copy(dest)
- else{
- const [x,y,z]=path[index][step]
- goal.set(x,y,z??(y<2.1?1.98:y>3.7?.24:1.29))
- }
- last.copy(pos)
- }
- function reset(p:Chapter,route:number[][][]){
- page=p;path=route
- pos.set(.83,1.47,2.23);velocity.set(0,0,0);started=aiming=false
- index=step=lock=flash=shield=bounces=0
- forward.set(-1,.18,-.04).normalize()
- for(const t of trail)t.position.copy(pos)
- target()
- }
- function bump(x:number,y:number,r:number){
- const dx=pos.x-x,dy=pos.y-y,l=Math.hypot(dx,dy)
- if(l>r||shield>0||goal.distanceTo(pos)<.45)return
- velocity.set(dx,dy,0).setLength(2.32)
- pos.addScaledVector(velocity,.048)
- shield=1.18;bounces++
- }
- function update(dt:number,time:number,ready:boolean,reduced:boolean,obstacles:Chapter['obstacles'],onHit:(delivery:boolean,done:boolean,text?:string)=>void){
- const done=index>=page.destinations.length
- rig.visible=ready;ring.visible=ready&&!done
- lock-=dt;shield-=dt;flash-=dt
- const dir=(...codes:string[])=>Number(codes.some(code=>keys.has(code)))
- const x=dir('ArrowRight','KeyD')-dir('ArrowLeft','KeyA'),y=dir('ArrowUp','KeyW')-dir('ArrowDown','KeyS')
- if(ready&&!done&&lock<=0){
- wish.set(x,y,0)
- if(aiming){
- ray.setFromCamera(pointer,camera)
- const r=ray.ray
- // A target on a deeper page must be reachable with a stationary pointer.
- const distance=r.distanceToPoint(goal)
- const depth=mix(goal.z,pos.z,smooth((distance-.27)/.55))
- wish.copy(r.direction).multiplyScalar((depth-r.origin.z)/r.direction.z).add(r.origin).sub(pos)
- wish.z=0
- if(wish.length()<.02)wish.setScalar(0)
- else wish.multiplyScalar(6)
- }
- if(wish.length()>.08)started=true
- wish.clampLength(0,1).multiplyScalar(1.48)
- velocity.lerp(wish,1-Math.exp(-dt*(shield>1.07?2:10)))
- pos.addScaledVector(velocity,dt)
- pos.x=clamp(pos.x,-3,3);pos.y=clamp(pos.y,.89,5.12)
- const dist=Math.hypot(pos.x-goal.x,pos.y-goal.y)
- const t=1-smooth(dist/Math.max(.6,Math.hypot(last.x-goal.x,last.y-goal.y)))
- pos.z=mix(last.z,goal.z,t)+Math.min(.58,.18*last.distanceTo(goal))*sin(PI*t)
- for(const o of obstacles)bump(o.x,o.y,o.r)
- if(dist<(mailbox?.294:.24)){
- burst.copy(goal);flash=mailbox?.88:.47
- if(mailbox){index++;step=0;lock=.54;velocity.multiplyScalar(.23)}
- else step++
- const end=index>=page.destinations.length
- onHit(mailbox,end,mailbox?page.destinations[index-1].text:undefined)
- if(!end)target()
- }
- }
- const mp=reduced?0:1
- rig.position.copy(pos);rig.position.y+=.033*sin(time*3)*mp
- if(velocity.length()>.12){
- const angle=Math.atan2(velocity.y,velocity.x)-Math.atan2(forward.y,forward.x)
- forward.applyAxisAngle(v(0,0,1),Math.atan2(sin(angle),cos(angle))*(1-Math.exp(-dt*15)))
- }
- up.copy(camera.position).sub(pos).normalize()
- right.crossVectors(up,forward).normalize()
- up.crossVectors(forward,right).normalize()
- basis.makeBasis(right,up,forward)
- attitude.setFromRotationMatrix(basis)
- plane.quaternion.slerp(attitude,ready?1-Math.exp(-dt*19):1)
- plane.rotateZ((-.48+.18*velocity.y+.089*sin(time*2))*Math.min(dt*15,1))
- halo.material.opacity=shield>0?.77:.29
- ring.position.copy(goal);ring.quaternion.copy(camera.quaternion)
- ring.scale.setScalar((mailbox?1.29:1)+.046*mp*sin(time*4))
- jewel.visible=!mailbox;mail.visible=mailbox
- mail.rotation.y=.12*mp*sin(time*3)
- const n=clamp(Math.floor(goal.distanceTo(pos)/.155),2,dots.length)
- for(const [i,dot] of dots.entries()){
- dot.visible=ring.visible&&i<n
- const u=(i+(.5*time*mp)%1)/n
- dot.position.lerpVectors(pos,goal,u)
- dot.position.y+=.217*sin(PI*u)
- dot.material.opacity=.35+u*.61
- }
- for(let i=trail.length-1;i>=0;i--){
- const o=trail[i];o.visible=ready&&started&&!reduced
- o.position.lerp(i?trail[i-1].position:rig.position,1-Math.exp(-dt*42))
- o.material.opacity=.85-i*.044
- }
- for(const [i,o] of sparks.entries()){
- o.visible=flash>0&&!reduced
- const u=1-clamp(flash/.63),ang=i*2.4,d=(.39+i%5*.1)*Math.sqrt(u)
- o.position.copy(burst).add(v(cos(ang)*d,sin(ang)*d+.32*u,(i%3)*.09))
- o.material.opacity=1-u
- }
- for(const [i,d] of page.destinations.entries())d.light(i===index-1?smooth((.54-lock)/.28):Number(i<index))
- }
- return {reset,update,pos,goal,get count(){return index},get step(){return step},get started(){return started},get bumps(){return bounces},get cheer(){return clamp(lock*2)}}
+export const townRoutes = routes
+export function flight(a: Assets) {
+  const rig = group(world)
+  const plane = model(rig, a.plane)
+  plane.scale.setScalar(0.57)
+  plane.material.emissive.setRGB(0.49, 0.021, 0.006)
+  const halo = glow(rig, 0, 0, -0.11, 1.04, 0xff7b32, 0.38)
+  const ring = group(world)
+  const rim = solid(
+    ring,
+    new T.TorusGeometry(0.242, 0.021, 8, 54),
+    new T.MeshBasicMaterial({ color: 0xffe392 }),
+  )
+  rim.castShadow = false
+  solid(ring, new T.TorusGeometry(0.295, 0.004, 5, 54), new T.MeshBasicMaterial({ color: 0xffcc52 }))
+  glow(ring, 0, 0, 0.01, 1.43, 0xffaf26, 0.51)
+  const jewel = group(ring)
+  for (const r of [0, PI / 2]) {
+    const o = solid(jewel, new T.OctahedronGeometry(0.122), new T.MeshBasicMaterial({ color: 0xfff4bb }))
+    o.scale.set(0.25, 1, 0.25)
+    o.rotation.z = r
+  }
+  const mail = model(ring, a.letter)
+  mail.rotation.x = PI / 2
+  mail.position.z = 0.04
+  mail.scale.setScalar(0.179)
+  mail.material.emissive.setRGB(0.19, 0.082, 0.015)
+  const dots = Array.from({ length: 18 }, () => glow(world, 0, 0, 0, 0.065, 0xffce6e, 1, disc))
+  const trail = Array.from({ length: 19 }, () => glow(world, 0, 0, 0, 0.052, 0xffe5a1, 1, disc))
+  const sparks = Array.from({ length: 23 }, () => glow(world, 0, 0, 0, 0.062, 0xffbc49, 1, disc))
+  const pos = v(),
+    velocity = v(),
+    goal = v(),
+    wish = v(),
+    last = v(),
+    burst = v()
+  const forward = v(),
+    up = v(),
+    right = v(),
+    basis = new T.Matrix4(),
+    attitude = new T.Quaternion(),
+    ray = new T.Raycaster()
+  let index = 0,
+    step = 0,
+    lock = 0,
+    flash = 0,
+    shield = 0,
+    bounces = 0,
+    started = false,
+    mailbox = false
+  let page: Chapter, path: number[][][]
+  function target() {
+    mailbox = step === path[index].length
+    const dest = page.destinations[index].pos
+    if (mailbox) goal.copy(dest)
+    else {
+      const [x, y, z] = path[index][step]
+      goal.set(x, y, z ?? (y < 2.1 ? 1.98 : y > 3.7 ? 0.24 : 1.29))
+    }
+    last.copy(pos)
+  }
+  function reset(p: Chapter, route: number[][][]) {
+    page = p
+    path = route
+    pos.set(0.83, 1.47, 2.23)
+    velocity.set(0, 0, 0)
+    started = aiming = false
+    index = step = lock = flash = shield = bounces = 0
+    forward.set(-1, 0.18, -0.04).normalize()
+    for (const t of trail) t.position.copy(pos)
+    target()
+  }
+  function bump(x: number, y: number, r: number) {
+    const dx = pos.x - x,
+      dy = pos.y - y,
+      l = Math.hypot(dx, dy)
+    if (l > r || shield > 0 || goal.distanceTo(pos) < 0.45) return
+    velocity.set(dx, dy, 0).setLength(2.32)
+    pos.addScaledVector(velocity, 0.048)
+    shield = 1.18
+    bounces++
+  }
+  function update(
+    dt: number,
+    time: number,
+    ready: boolean,
+    reduced: boolean,
+    obstacles: Chapter['obstacles'],
+    onHit: (delivery: boolean, done: boolean, text?: string) => void,
+  ) {
+    const done = index >= page.destinations.length
+    rig.rotation.z = 0
+    rig.visible = ready
+    ring.visible = ready && !done
+    lock -= dt
+    shield -= dt
+    flash -= dt
+    const dir = (...codes: string[]) => Number(codes.some((code) => keys.has(code)))
+    const x = dir('ArrowRight', 'KeyD') - dir('ArrowLeft', 'KeyA'),
+      y = dir('ArrowUp', 'KeyW') - dir('ArrowDown', 'KeyS')
+    if (ready && !done && lock <= 0) {
+      wish.set(x, y, 0)
+      if (aiming) {
+        ray.setFromCamera(pointer, camera)
+        const r = ray.ray
+        // A target on a deeper page must be reachable with a stationary pointer.
+        const distance = r.distanceToPoint(goal)
+        const depth = mix(goal.z, pos.z, smooth((distance - 0.27) / 0.55))
+        wish
+          .copy(r.direction)
+          .multiplyScalar((depth - r.origin.z) / r.direction.z)
+          .add(r.origin)
+          .sub(pos)
+        wish.z = 0
+        if (wish.length() < 0.02) wish.setScalar(0)
+        else wish.multiplyScalar(6)
+      }
+      if (wish.length() > 0.08) started = true
+      wish.clampLength(0, 1).multiplyScalar(1.48)
+      velocity.lerp(wish, 1 - Math.exp(-dt * (shield > 1.07 ? 2 : 10)))
+      pos.addScaledVector(velocity, dt)
+      pos.x = clamp(pos.x, -3, 3)
+      pos.y = clamp(pos.y, 0.89, 5.12)
+      const dist = Math.hypot(pos.x - goal.x, pos.y - goal.y)
+      const t = 1 - smooth(dist / Math.max(0.6, Math.hypot(last.x - goal.x, last.y - goal.y)))
+      pos.z = mix(last.z, goal.z, t) + Math.min(0.58, 0.18 * last.distanceTo(goal)) * sin(PI * t)
+      for (const o of obstacles) bump(o.x, o.y, o.r)
+      if (dist < (mailbox ? 0.294 : 0.24)) {
+        burst.copy(goal)
+        flash = mailbox ? 0.88 : 0.47
+        if (mailbox) {
+          index++
+          step = 0
+          lock = 0.54
+          velocity.multiplyScalar(0.23)
+        } else step++
+        const end = index >= page.destinations.length
+        onHit(mailbox, end, mailbox ? page.destinations[index - 1].text : undefined)
+        if (!end) target()
+      }
+    }
+    const mp = reduced ? 0 : 1
+    rig.position.copy(pos)
+    rig.position.y += 0.033 * sin(time * 3) * mp
+    if (done) forward.lerp(v(-1, 0.19, 0), 1 - Math.exp(-dt * 9))
+    else if (velocity.length() > 0.12) {
+      const angle = Math.atan2(velocity.y, velocity.x) - Math.atan2(forward.y, forward.x)
+      forward.applyAxisAngle(v(0, 0, 1), Math.atan2(sin(angle), cos(angle)) * (1 - Math.exp(-dt * 15)))
+    }
+    up.copy(camera.position).sub(pos).normalize()
+    right.crossVectors(up, forward).normalize()
+    up.crossVectors(forward, right).normalize()
+    basis.makeBasis(right, up, forward)
+    attitude.setFromRotationMatrix(basis)
+    plane.quaternion.slerp(attitude, ready ? 1 - Math.exp(-dt * 19) : 1)
+    plane.rotateZ((-0.48 + 0.18 * velocity.y + mp * 0.089 * sin(time * 2)) * Math.min(dt * 15, 1))
+    halo.material.opacity = shield > 0 ? 0.77 : 0.29
+    ring.position.copy(goal)
+    ring.quaternion.copy(camera.quaternion)
+    ring.scale.setScalar((mailbox ? 1.29 : 1) + 0.046 * mp * sin(time * 4))
+    jewel.visible = !mailbox
+    mail.visible = mailbox
+    mail.rotation.y = 0.12 * mp * sin(time * 3)
+    const n = clamp(Math.floor(goal.distanceTo(pos) / 0.155), 2, dots.length)
+    for (const [i, dot] of dots.entries()) {
+      dot.visible = ring.visible && i < n
+      const u = (i + ((0.5 * time * mp) % 1)) / n
+      dot.position.lerpVectors(pos, goal, u)
+      dot.position.y += 0.217 * sin(PI * u)
+      dot.material.opacity = 0.35 + u * 0.61
+    }
+    for (let i = trail.length - 1; i >= 0; i--) {
+      const o = trail[i]
+      o.visible = ready && started && !reduced && !done
+      o.position.lerp(i ? trail[i - 1].position : rig.position, 1 - Math.exp(-dt * 42))
+      o.material.opacity = 0.85 - i * 0.044
+    }
+    for (const [i, o] of sparks.entries()) {
+      o.visible = flash > 0 && !reduced
+      const u = 1 - clamp(flash / 0.63),
+        ang = i * 2.4,
+        d = (0.39 + (i % 5) * 0.1) * Math.sqrt(u)
+      o.position.copy(burst).add(v(cos(ang) * d, sin(ang) * d + 0.32 * u, (i % 3) * 0.09))
+      o.material.opacity = 1 - u
+    }
+    for (const [i, d] of page.destinations.entries())
+      d.light(i === index - 1 ? smooth((0.54 - lock) / 0.28) : Number(i < index))
+  }
+  function enter(t: number) {
+    rig.visible = true
+    rig.position.set(pos.x + 5.8 * (1 - t), pos.y + 2.1 * sin(PI * t), pos.z + 1.48 * (1 - t))
+    rig.rotation.z = -0.67 * cos(t * PI) * (1 - t)
+  }
+  function leave(t: number) {
+    rig.position.set(pos.x - 7 * t, pos.y + 2.8 * sin(PI * t * 0.86), pos.z + 2 * t)
+    rig.rotation.z = -0.28 * cos(PI * t)
+  }
+  return {
+    reset,
+    update,
+    enter,
+    leave,
+    pos,
+    goal,
+    get count() {
+      return index
+    },
+    get step() {
+      return step
+    },
+    get started() {
+      return started
+    },
+    get bumps() {
+      return bounces
+    },
+    get cheer() {
+      return clamp(lock * 2)
+    },
+  }
 }

@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "build": "tsc --noEmit && vite build --base ./",
+    "preview": "vite preview",
+    "test": "node scripts/play.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

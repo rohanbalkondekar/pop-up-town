@@ -39,7 +39,8 @@ try {
       await page.locator('#restart').evaluate((e) => getComputedStyle(e).outlineStyle),
       'none',
     )
-    let run = 0
+    let run = 0,
+      stars = 0
     const state = () => page.evaluate(() => book.state)
     async function advance(seconds) {
       run += seconds
@@ -153,7 +154,8 @@ try {
         await advance(0.29)
       }
       const end = await state()
-      console.log(mode, name, end.count, 'deliveries', end.bumps, 'contacts')
+      stars += end.stars
+      console.log(mode, name, end.count, 'deliveries', end.bumps, 'contacts', end.stars, 'stars')
       assert.equal(end.count, total, JSON.stringify(end))
       assert.equal(end.phase, 'lit')
       assert.deepEqual(
@@ -190,9 +192,12 @@ try {
     await advance(1.24)
     await frame('22-ending')
     assert.equal((await state()).phase, 'end')
+    assert.equal(await page.locator('#result').innerText(), '★ ' + stars + ' / 24')
+    assert(stars >= 17)
     console.log(mode, run.toFixed(2), 'seconds')
     await page.locator('#again').click()
     assert.equal((await state()).phase, 'opening')
+    assert.equal((await state()).total, 0)
     await page.keyboard.press('h')
     assert(await page.locator('main').isHidden())
     await page.keyboard.press('3')

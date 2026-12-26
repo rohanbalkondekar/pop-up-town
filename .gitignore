@@ -1,0 +1,6 @@
+source-scenes/
+node_modules/
+dist/
+shots/
+.work/
+.DS_Store

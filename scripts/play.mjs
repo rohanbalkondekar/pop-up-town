@@ -2,12 +2,14 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { checkTransitions } from './transitions.mjs'
 import { checkFlow } from './flow.mjs'
 const server = await createServer({ server: { host: '127.0.0.1', port: 5198 }, logLevel: 'error' })
 let browser
 try {
   await server.listen()
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu'] })
+  await checkTransitions(browser, server.resolvedUrls.local[0])
   await checkFlow(browser, server.resolvedUrls.local[0])
   for (const mode of ['desktop', 'phone', 'keyboard', 'reduced']) {
     const phone = mode === 'phone',

@@ -215,8 +215,9 @@ export function room(a: Assets) {
   )
   glow(lamp, 0, 2.84, 0, 2.95, 0xffb456, 0.48)
   const surround = group(world)
+  const front = group(surround)
   for (let j = 1; j < 4; j++) {
-    const side = group(surround)
+    const side = j === 2 ? front : group(surround)
     side.rotation.y = (j * PI) / 2
     const shelf = add(side, new T.Mesh(a.room, shelves.material), 0, 0, -1.5)
     shelf.scale.x = 0.76
@@ -283,6 +284,8 @@ export function room(a: Assets) {
     night: number,
   ) => {
     surround.visible = blend > 0.55
+    // Portrait starts outside the room. Cut away the front wall until the camera is inside.
+    front.visible = camera.position.z < 6.5
     key.intensity = 2.3 - night * 1.67
     motes.position.y = 0.23 * sin(time * 0.21)
     motes.position.x = 0.19 * cos(time * 0.43)

@@ -330,7 +330,7 @@ export function flight(a: Assets) {
         if (note) {
           reading.geometry = note.geometry
           reading.material.map = (note.material as T.MeshStandardMaterial).map
-          readTime = 2.15
+          readTime = 1.47
         }
       } else step++
       onHit(
@@ -344,16 +344,16 @@ export function flight(a: Assets) {
     goal.copy(r.gate.goal)
     started = r.started
     bounces = r.bumps
-    const focus = r.cameraPose(blend, dt)
     reading.visible = readTime > 0
+    const focus = r.cameraPose(blend, dt, time, reading.visible)
     if (reading.visible) {
-      const appear = smooth((2.15 - readTime) / 0.39),
-        fade = smooth(readTime / 0.32)
+      const appear = smooth((1.47 - readTime) / 0.2),
+        fade = smooth(readTime / 0.19)
       const height = Math.tan((camera.fov * PI) / 360) * 0.85
       const width = Math.min(height * camera.aspect * 1.13, height * 0.76)
       reading.scale.set(width, width, 0.038)
       reading.position
-        .set(0, height * (0.02 + 0.205 * appear), -0.425)
+        .set(0, height * (0.065 + 0.21 * appear), -0.425)
         .applyQuaternion(camera.quaternion)
         .add(camera.position)
       reading.quaternion.copy(camera.quaternion)
@@ -370,11 +370,10 @@ export function flight(a: Assets) {
     halo.material.opacity = r.impact > 0 ? 0.5 : 0.22
     halo.scale.setScalar(0.32)
     mailbox = r.gate.address !== undefined
-    ring.visible = blend > 0.76 && index < page.destinations.length && !reading.visible
-    if (reading.visible) document.getElementById('edge')!.hidden = true
-    ring.position.copy(goal)
+    ring.visible = blend > 0.76 && index < page.destinations.length
+    ring.position.copy(r.ringPosition)
     ring.quaternion.copy(camera.quaternion)
-    ring.scale.setScalar((mailbox ? 0.67 : 0.567) + 0.023 * sin(time * 3))
+    ring.scale.setScalar(r.ringScale)
     jewel.visible = !mailbox
     mail.visible = mailbox
     for (const [i, dot] of dots.entries()) {
@@ -386,7 +385,7 @@ export function flight(a: Assets) {
       dot.material.opacity = 0.75
     }
     for (const [i, o] of sparks.entries()) {
-      o.visible = flash > 0
+      o.visible = flash > 0 && (r.clean || i < 10)
       if (!o.visible) continue
       const u = 1 - flash / 0.46,
         ang = i * 2.4,
@@ -419,6 +418,8 @@ export function flight(a: Assets) {
   return {
     reset,
     chase,
+    ring,
+    reading,
     get recipients() {
       return deliveries
     },

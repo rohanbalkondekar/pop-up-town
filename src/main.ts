@@ -224,7 +224,17 @@ if (debug) {
       get state() {
         const chase = pilot.chaseRoute
         const point = chase?.hint ?? target.copy(pilot.goal).project(camera)
+        const ndc = pilot.pos.clone().project(camera)
+        const rim = pilot.ring.position.clone().project(camera)
+        const radius =
+          (0.3 * pilot.ring.scale.x * camera.projectionMatrix.elements[5]) /
+          -camera.worldToLocal(pilot.ring.position.clone()).z
         return {
+          planeNdc: Math.max(Math.abs(ndc.x), Math.abs(ndc.y)),
+          rim: pilot.ring.visible
+            ? Math.max(Math.abs(rim.x) + radius / camera.aspect, Math.abs(rim.y) + radius)
+            : 0,
+          reading: pilot.reading.visible,
           d: chase?.distance,
           length: chase?.length,
           gate: chase?.index,
@@ -249,13 +259,13 @@ if (debug) {
           ratio: renderer.getPixelRatio(),
         }
       },
-      inspect: () => {
+      inspect: (clearance = 0.105) => {
         const r = pilot.chaseRoute!
         r.walls.refresh()
         return {
           length: r.length,
           near: Array.from({ length: Math.floor(r.length * 20) }, (_, i) => i / 20)
-            .filter((d) => r.walls.near(r.at(d), 0.105))
+            .filter((d) => r.walls.near(r.at(d), clearance))
             .map((d) => [
               d,
               ...r

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <link rel="icon" href="data:," />
+    <title>Pop-Up Town</title>
+    <meta name="theme-color" content="#20110c" />
+    <style>*{box-sizing:border-box;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}body{color:#fff0cf;background:#140e0c;margin:0;font:italic 20px Georgia,serif;overflow:hidden}canvas{display:block}main{inset:max(16px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));pointer-events:none;text-shadow:0 2px 6px #170d05,0 0 16px #200e08;position:fixed}nav{pointer-events:auto;gap:6px;display:flex;position:absolute;top:0;right:0}button{color:inherit;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);width:42px;height:42px;font:inherit;background:#1e110e70;border:1px solid #f7cd853d;border-radius:40px;place-items:center;display:grid}button:focus{outline:none}button:focus-visible{outline-offset:3px;outline:2px solid #ffe29a}#edge{filter:drop-shadow(0 1px 4px #512905);pointer-events:none;width:0;height:0;position:fixed;top:0;left:0}#edge:after{content:"";clip-path:polygon(4% 0,100% 50%,4% 100%,24% 50%);background:#ffe291;width:20px;height:20px;margin:-10px;display:block}button:hover,button:focus-visible{background:#653325}svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.5px;width:20px}#info{text-shadow:0 1px 3px #301504,0 1px 7px #301504,0 0 15px #301504;align-items:center;gap:13px;height:42px;display:flex}#stars,#result{color:#ffda80;white-space:nowrap;font:17px Georgia}#result{text-align:center;text-shadow:0 2px 6px #321600,0 0 13px #f69742;width:100%;font-size:clamp(24px,4vw,36px);position:absolute;top:17%}@media (orientation:landscape){#result{top:7%}}@media (width<=480px){#info{gap:7px;font-size:16px}#stars,#count{letter-spacing:0;font-size:14px}}#moon{color:#ffdf9e;display:flex}#count{letter-spacing:2px;color:#ffe1a0;align-items:center;gap:6px;font:16px Georgia;display:flex}#hint:empty{display:none}#hint{text-align:center;background:radial-gradient(#1c0b05ad,#0000 73%);width:max-content;max-width:100%;padding:9px 20px;line-height:1.3;position:absolute;bottom:0;left:50%;transform:translate(-50%)}#hint.lesson:not(:empty){text-wrap:balance;background:#21120ceb;border:1px solid #ffdd9570;border-radius:24px;align-items:center;padding:9px 17px;font-size:clamp(16px,4.5vw,20px);display:flex;box-shadow:0 3px 12px #17090442}@media (width>=560px){#hint.lesson{top:0;bottom:auto;left:calc(50% + clamp(0px,540px - 50vw,82px))}}@media (width>=560px) and (width<=780px){#hint.lesson:not(:empty){padding-inline:11px;font-size:16px;left:calc(50% + 60px)}#info{gap:7px;font-size:16px}#count,#stars{letter-spacing:0;font-size:14px}}@media (width>=560px) and (width<=650px){main:has(.lesson) #name{display:none}#hint.lesson:not(:empty){left:calc(50% + 16px)}}#hint.drag:before{content:"";background:#ffe1a0;border-radius:50%;width:13px;height:13px;margin:0 22px 0 9px;box-shadow:0 0 0 4px #ffe1a044}@media (prefers-reduced-motion:no-preference){#hint.drag:before{animation:1.6s ease-in-out infinite drag}@keyframes drag{0%,to{transform:translate(-9px,2px)}50%{transform:translate(9px,-2px)}}}#again{pointer-events:auto;white-space:nowrap;background:#74291e;border:1px solid #e2b76b;width:auto;height:51px;padding:0 30px;position:absolute;bottom:10%;left:50%;transform:translate(-50%)}[hidden]{display:none!important}@media (width<=600px){main{font-size:18px;inset-inline:12px}}@media (aspect-ratio<=3/4){#again{padding-inline:21px;bottom:16.5%;left:60%}}@media (width<=370px){#info{gap:7px;font-size:15px}#count{font-size:13px}button{width:36px;height:36px}}@media (height<=550px){#again{bottom:20%}}</style>
+    <script type="module" crossorigin src="./assets/index-da9qKQzy.js"></script>
+  </head>
+  <body>
+    <main>
+      <div id="edge" hidden></div>
+      <div id="info" hidden>
+        <span id="name"></span><span id="count"></span><span id="stars"></span
+        ><span id="moon" title="Deliver before midnight"
+          ><svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" opacity=".25" />
+            <circle
+              id="deadline"
+              pathLength="100"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke-dasharray="100"
+              transform="rotate(-90 12 12)"
+            />
+            <path d="M14 6a6 6 0 1 0 4 9 7 7 0 0 1-4-9" stroke="none" fill="currentColor" /></svg
+        ></span>
+      </div>
+      <nav>
+        <button id="restart" aria-label="Restart" title="Restart (R)">
+          <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+        </button>
+        <button id="audio" aria-label="Mute" title="Sound (M)">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            <path id="wave" d="M16 9q3 3 0 6m3-9q6 6 0 12" />
+          </svg>
+        </button>
+      </nav>
+      <div id="result" hidden></div>
+      <div id="hint" role="status"></div>
+      <button id="again" hidden>Play again</button>
+    </main>
+  </body>
+</html>

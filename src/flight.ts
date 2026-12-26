@@ -89,7 +89,10 @@ export function flight(a:Assets){
  if(aiming){
  ray.setFromCamera(pointer,camera)
  const r=ray.ray
- wish.copy(r.direction).multiplyScalar((pos.z-r.origin.z)/r.direction.z).add(r.origin).sub(pos)
+ // A target on a deeper page must be reachable with a stationary pointer.
+ const distance=r.distanceToPoint(goal)
+ const depth=mix(goal.z,pos.z,smooth((distance-.27)/.55))
+ wish.copy(r.direction).multiplyScalar((depth-r.origin.z)/r.direction.z).add(r.origin).sub(pos)
  wish.z=0
  if(wish.length()<.02)wish.setScalar(0)
  else wish.multiplyScalar(6)
@@ -101,7 +104,7 @@ export function flight(a:Assets){
  pos.x=clamp(pos.x,-3,3);pos.y=clamp(pos.y,.89,5.12)
  const dist=Math.hypot(pos.x-goal.x,pos.y-goal.y)
  const t=1-smooth(dist/Math.max(.6,Math.hypot(last.x-goal.x,last.y-goal.y)))
- pos.z=mix(last.z,goal.z,t)+.58*sin(PI*t)
+ pos.z=mix(last.z,goal.z,t)+Math.min(.58,.18*last.distanceTo(goal))*sin(PI*t)
  for(const o of obstacles)bump(o.x,o.y,o.r)
  if(dist<(mailbox?.294:.24)){
  burst.copy(goal);flash=mailbox?.88:.47

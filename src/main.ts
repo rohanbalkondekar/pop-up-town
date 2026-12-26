@@ -1,14 +1,14 @@
 import {sin,mix,smooth,clamp,load,v} from './art'
 import {draw,room,camera,renderer} from './stage'
 import {animateBook} from './book'
-import {town} from './worlds'
+import {town,tree,clocks,treeRoutes,clockRoutes} from './worlds'
 import {flight,controls,townRoutes} from './flight'
 import {cue,hush,wake,toggle,preload} from './sound'
 
-const assets=await load('town')
+const [assets,branches,brass]=await Promise.all([load('town'),load('tree'),load('clocks')])
 const decorate=room(assets)
-const chapters=[town(assets)]
-const routes=[townRoutes]
+const chapters=[town(assets),tree(branches),clocks(brass)]
+const routes=[townRoutes,treeRoutes,clockRoutes]
 const pilot=flight(assets)
 const params=new URLSearchParams(location.search)
 const debug=import.meta.env.DEV&&params.has('debug')
@@ -71,7 +71,7 @@ function step(dt:number){
  if(t>2.45){begin(level+1,false);phase='rise';pop=0;cue('rustle',.8)}
  }else if(phase==='rise'){
  pop=clamp(time/duration/1.61)
- if(pop===1){phase='fly';time=0}
+ if(pop===1){phase='fly';time=0;cue(level===1?'wind':'tick',.55)}
  }else if(phase==='closing'){
  const t=time/duration
  pop=1-clamp(t/1.39);open=1-smooth((t-1.36)/1.54)

@@ -81,3 +81,19 @@ for o in objects['A LITTLE CITY'].children:
     if o.name[0].isdigit():export('house'+o.name[1],o,score=[0,2.91,1.54,1.27,.97,1.03,1][int(o.name[1])])
     elif o.name.startswith('Evergreen'):export(o.name,o)
 save('town')
+load('Tree',212)
+tree=objects['01 | words taking root']
+export('trunk',tree,('Crease 1','Falling scrap'),score=1.28)
+for i,o in enumerate(o for o in objects if o.name.startswith('Crease 1')):
+    export('branch'+str(i),o,space=tree.matrix_world,score=2.25)
+save('tree')
+load('Hours',155)
+for i in range(11):
+    foot=objects['Clock '+str(i)]
+    export('clock'+str(i),foot,('Second','Hour','Pendulum'),score=.24)
+    for child in objects['Dial '+str(i)].children:
+        if child.name.startswith(('Hour','Second','Pendulum')):
+            export(child.name.split('.')[0]+str(i),child)
+for i,o in enumerate(o for o in objects if o.name.startswith('Ratchet')):
+    export('gear'+str(i),o)
+save('clocks')

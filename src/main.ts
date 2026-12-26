@@ -38,12 +38,19 @@ let page = chapters[0],
   elapsedFlight = 0
 const bedtime = 240
 const deadline = el('deadline')
+const hint = el('hint')
+const touch = matchMedia('(pointer:coarse)').matches
+const steerText = touch ? 'Drag anywhere to steer' : 'Move the mouse to steer'
+let practice = 0,
+  idle = 0,
+  ringUntil = 0
 const titles = ['The Town', 'The Tree', 'The Clocks']
 function begin(which: number, intro = true) {
   hush()
   if (!which) elapsedFlight = 0
   priorStars = which === level + 1 && phase === 'turn' ? priorStars + pilot.stars : 0
   shownStars = -1
+  practice = idle = ringUntil = 0
   level = which
   page = chapters[level]
   time = 0
@@ -58,7 +65,7 @@ function begin(which: number, intro = true) {
 }
 begin(0)
 preload()
-controls(wake)
+const steering = controls(wake)
 el('audio').onclick = toggle
 function restart() {
   wake()
@@ -85,6 +92,24 @@ function hit(delivery: boolean, done: boolean, line?: string) {
     phase = 'lit'
     time = 0
   }
+}
+function lesson(dt: number) {
+  const moved = steering(dt)
+  if (level !== 0 || phase !== 'fly') return ''
+  if (reduced || pilot.started) {
+    if (moved) {
+      idle = 0
+      practice += dt
+    } else idle += dt
+    if (idle >= 8) practice = 0
+    if (pilot.stars > 0 && pilot.stars > shownStars) {
+      practice = 1
+      idle = 0
+    }
+  }
+  if (practice < 1) return steerText
+  if (!ringUntil && pilot.ring.visible && !pilot.starTarget) ringUntil = clock + 2.8
+  return clock < ringUntil ? 'Fly through the ring to deliver a letter' : ''
 }
 function step(dt: number) {
   const duration = reduced ? 0.42 : 1
@@ -179,6 +204,7 @@ function step(dt: number) {
     : camera.position.distanceTo(center)
   if (!chase) pilot.update(dt, clock, ready, reduced, page.obstacles, hit)
   lightStars(pilot.stars, level, pop, reduced ? 0 : clock, reduced)
+  const tip = lesson(dt)
   if (shownStars !== pilot.stars) {
     shownStars = pilot.stars
     el('stars').textContent = '★ ' + shownStars
@@ -208,20 +234,11 @@ function step(dt: number) {
       ' / ' +
       page.destinations.length
   }
-  const line =
-    clock < until
-      ? verse
-      : phase === 'fly' && !pilot.started
-        ? level === 0
-          ? matchMedia('(pointer:coarse)').matches
-            ? 'Drag to catch stars'
-            : 'Catch stars · Mouse or arrows'
-          : level === 1
-            ? 'Find the verses'
-            : 'Slip past the hands'
-        : ''
+  const line = clock < until ? verse : tip
   if (lastLine !== line) {
-    el('hint').textContent = line
+    hint.textContent = line
+    hint.classList.toggle('lesson', !!tip)
+    hint.classList.toggle('drag', touch && line === steerText)
     lastLine = line
   }
   return focus

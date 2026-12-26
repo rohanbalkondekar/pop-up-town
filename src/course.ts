@@ -252,6 +252,7 @@ export function glide(page: Chapter, nodes: Node[]) {
     sight = v()
   const horizon = new T.Quaternion()
   const marker = document.getElementById('edge')!
+  const lesson = document.getElementById('hint')!
   const hint = v(),
     ringPosition = v(),
     probe = v()
@@ -433,10 +434,11 @@ export function glide(page: Chapter, nodes: Node[]) {
       (gate.star ? 0.64 : gate.address === undefined ? 0.567 : 0.67) + 0.023 * Math.sin(time * 3)
     const radius = clamp(size * pixels * 0.3, 16, Math.min(halfW, halfH) * 0.38)
     const top = reading ? halfH * 0.18 : halfH - Math.min(74, halfH * 0.37)
+    const bottom = innerWidth < 560 && lesson.classList.contains('lesson') ? 100 : 26
     const margin = Math.max(
       1,
       Math.abs(x) / (halfW - 25 - radius),
-      -y / (halfH - 26 - radius),
+      -y / Math.max(1, halfH - bottom - radius),
       y / Math.max(1, top - radius),
     )
     hint.set(x / (margin * halfW), y / (margin * halfH), 0)

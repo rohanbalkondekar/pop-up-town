@@ -26,8 +26,12 @@ const pointer = new T.Vector2()
 let aiming = false
 export function controls(wake: () => void) {
   const canvas = document.querySelector('canvas')!
+  let motion = 0
   function aim(e: PointerEvent) {
-    pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+    const x = (e.clientX / innerWidth) * 2 - 1,
+      y = 1 - (e.clientY / innerHeight) * 2
+    if (x !== pointer.x || y !== pointer.y) motion = 0.22
+    pointer.set(x, y)
     aiming = true
   }
   canvas.onpointerdown = (e) => {
@@ -46,8 +50,16 @@ export function controls(wake: () => void) {
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   window.addEventListener('blur', () => {
     keys.clear()
+    motion = 0
     aiming = false
   })
+  // Bridge short gaps between pointer events, but never count a parked cursor.
+  return (dt: number) => {
+    motion = Math.max(0, motion - dt)
+    return (
+      motion > 0 || (keys.size > 0 && [...keys].some((code) => /^(Arrow|Key[WASD])/.test(code)))
+    )
+  }
 }
 const routes = [
   [
@@ -474,6 +486,9 @@ export function flight(a: Assets) {
     leave,
     pos,
     goal,
+    get starTarget() {
+      return prize.visible
+    },
     get stars() {
       return stars
     },

@@ -164,6 +164,67 @@
         padding: 9px 20px;
         background: radial-gradient(ellipse, #1c0b05ad, transparent 73%);
       }
+      #hint.lesson:not(:empty) {
+        display: flex;
+        align-items: center;
+        padding: 9px 17px;
+        border: 1px solid #ffdd9570;
+        border-radius: 24px;
+        background: #21120ceb;
+        box-shadow: 0 3px 12px #17090442;
+        font-size: clamp(16px, 4.5vw, 20px);
+        text-wrap: balance;
+      }
+      /* The chase camera reserves the HUD row above the ring. */
+      @media (min-width: 560px) {
+        #hint.lesson {
+          top: 0;
+          bottom: auto;
+          left: calc(50% + clamp(0px, 540px - 50vw, 82px));
+        }
+      }
+      @media (min-width: 560px) and (max-width: 780px) {
+        #hint.lesson:not(:empty) {
+          font-size: 16px;
+          padding-inline: 11px;
+          left: calc(50% + 60px);
+        }
+        #info {
+          font-size: 16px;
+          gap: 7px;
+        }
+        #count,
+        #stars {
+          letter-spacing: 0;
+          font-size: 14px;
+        }
+      }
+      @media (min-width: 560px) and (max-width: 650px) {
+        main:has(.lesson) #name {
+          display: none;
+        }
+        #hint.lesson:not(:empty) {
+          left: calc(50% + 16px);
+        }
+      }
+      #hint.drag::before {
+        content: '';
+        width: 13px;
+        height: 13px;
+        margin: 0 22px 0 9px;
+        border-radius: 50%;
+        background: #ffe1a0;
+        box-shadow: 0 0 0 4px #ffe1a044;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #hint.drag::before {
+          animation: drag 1.6s ease-in-out infinite;
+        }
+        @keyframes drag {
+          0%, 100% { transform: translate(-9px, 2px); }
+          50% { transform: translate(9px, -2px); }
+        }
+      }
       #again {
         width: auto;
         padding: 0 30px;

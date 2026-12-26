@@ -43,7 +43,7 @@ function begin(which: number, intro = true) {
   time = 0
   phase = intro ? 'opening' : 'fly'
   for (const p of chapters) p.root.visible = false
-  pilot.reset(page, routes[level])
+  pilot.reset(page, routes[level],level,reduced)
   el('again').hidden = true
   verse = ''
   until = 0
@@ -99,7 +99,7 @@ function step(dt: number) {
       phase = 'fly'
       time = 0
     }
-  } else if (phase === 'lit' && time > 2.58 && (level === titles.length - 1 || chapters[level + 1])) {
+  } else if (phase === 'lit' && time > (pilot.chaseRoute?4.64:2.58) && (level === titles.length - 1 || chapters[level + 1])) {
     phase = level === titles.length - 1 ? 'closing' : 'turn'
     time = 0
     cue('fold', 0.81, 0.87)
@@ -146,22 +146,29 @@ function step(dt: number) {
   deadline.style.strokeDashoffset = String(Math.floor(100 * clamp(elapsedFlight / bedtime)))
   const portrait = clamp((1.25 - camera.aspect) / 0.78)
   const drift = reduced ? 0 : 0.18 * sin(clock * 0.3)
-  const center = v(mix(1.2 + portrait * 0.06, 0, open), mix(0.66, 1.91, open), 0)
+  const center = v(mix(1.2 + portrait * 0.06, 0, open), mix(0.66, 1.91+portrait*.42, open), 0)
   camera.position.set(
-    mix(2.85 - portrait * 1.12, 1.17 + drift, open),
-    mix(8.1 + portrait * 4.3, 5.89 + portrait * 3.62, open),
-    mix(5.7, 10.2, open) + portrait * mix(3.3, 10.94, open),
+    mix(2.85 - portrait * 1.12, (1.17 + drift)*(1-portrait), open),
+    mix(8.1 + portrait * 4.3, 5.89 + portrait * 7.6, open),
+    mix(5.7, 10.2, open) + portrait * mix(4.33, 11.45, open),
   )
   camera.position.z += Math.max(0, 1 / camera.aspect - 2.17) * 11
+  camera.near=.36
+  camera.fov=36
+  camera.updateProjectionMatrix()
   camera.lookAt(center)
   camera.updateMatrixWorld()
   animateBook(open, turn, phase === 'end' || phase === 'closing')
   page.animate(pop, clock, reduced)
-  pilot.update(dt, clock, ready, reduced, page.obstacles, hit)
+  const chase=pilot.chaseRoute&&ready
+  const blend=chase?(phase==='fly'?smooth(time/2.18):1-smooth((time-.68)/2.25)):0
+  page.detail.visible=!!chase&&blend>.2
+  const focus=chase?pilot.chase(dt,clock,blend,phase==='fly'&&time>2.18,hit):camera.position.distanceTo(center)
+  if(!chase)pilot.update(dt,clock,ready,reduced,page.obstacles,hit)
   const launch = smooth((pop - 0.55) / 0.45)
   if (!reduced) {
     if ((phase === 'opening' || phase === 'rise') && launch > 0) pilot.enter(launch)
-    if (phase === 'lit') pilot.leave(smooth((time - 0.53) / 1.6))
+    if (!chase && phase === 'lit') pilot.leave(smooth((time - 0.53) / 1.6))
   }
   decorate(
     reduced ? 1 : clock,
@@ -169,6 +176,7 @@ function step(dt: number) {
     reduced ? 0 : pilot.cheer,
     portrait,
     open,
+    blend,
     phase === 'closing' || phase === 'end' ? 1 - open : 0,
   )
   el('info').hidden = !ready
@@ -196,7 +204,7 @@ function step(dt: number) {
     el('hint').textContent = line
     lastLine = line
   }
-  return camera.position.distanceTo(center)
+  return focus
 }
 let speed = 1,
   paused = false
@@ -208,8 +216,12 @@ if (debug) {
   Object.assign(window, {
     book: {
       get state() {
-        const point = target.copy(pilot.goal).project(camera)
+        const chase=pilot.chaseRoute
+        const point = chase?.hint??target.copy(pilot.goal).project(camera)
         return {
+          d:chase?.distance, length:chase?.length,gate:chase?.index,
+          delta:chase?.gate.offset.clone().sub(chase.offset).toArray(),
+          gap:chase?.pos.distanceTo(camera.position),
           phase,
           level,
           time,
@@ -224,6 +236,11 @@ if (debug) {
           gy: pilot.goal.y,
           ratio: renderer.getPixelRatio(),
         }
+      },
+      inspect:()=>{
+        const r=pilot.chaseRoute!
+        r.walls.refresh()
+        return {length:r.length,near:Array.from({length:Math.floor(r.length*20)},(_,i)=>i/20).filter(d=>r.walls.near(r.at(d),.105)).map(d=>[d,...r.at(d).toArray().map(x=>+x.toFixed(2))]),blocked:r.gates.flatMap((g,i)=>r.walls.near(g.goal,.113)?[i]:[])}
       },
       jump: (n: number) => begin(n - 1, false),
       hide: (hide: boolean) => (ui.hidden = hide),

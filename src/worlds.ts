@@ -1,3 +1,4 @@
+import {street} from './street'
 import * as T from 'three'
 import {
   paint,
@@ -20,6 +21,8 @@ import {
 
 export function chapter() {
   const root = group(world, 0, 0.562, 0)
+  const detail=group(root)
+  detail.visible=false
   const cards: { o: ReturnType<typeof model>; delay: number }[] = []
   const destinations: { pos: T.Vector3; light: (t: number) => void; text?: string }[] = []
   const obstacles: { x: number; y: number; r: number }[] = []
@@ -39,7 +42,7 @@ export function chapter() {
       o.fold.value = angle
     }
   }
-  return { root, cards, destinations, obstacles, card, animate }
+  return { root, detail, cards, destinations, obstacles, card, animate }
 }
 export type Chapter = ReturnType<typeof chapter>
 export function town(a: Assets) {
@@ -107,6 +110,7 @@ export function town(a: Assets) {
     )
     shade(root, x, 0.006, z, h * 0.72, h * 0.75)
   }
+  page.detail.add(street(root))
   page.obstacles.push(
     { x: 0, y: 3.89, r: 0.285 },
     { x: -1.41, y: 2.56, r: 0.216 },

@@ -58,6 +58,14 @@
         backdrop-filter: blur(10px);
         font: inherit;
       }
+      button:focus { outline: none }
+      button:focus-visible { outline: 2px solid #ffe29a; outline-offset: 3px }
+      #edge {
+        position:fixed;top:0;left:0;width:0;height:0;
+        filter:drop-shadow(0 1px 4px #512905);
+        pointer-events:none
+      }
+      #edge:after{content:"";display:block;margin:-10px;width:20px;height:20px;background:#ffe291;clip-path:polygon(4% 0,100% 50%,4% 100%,24% 50%)}
       button:hover,
       button:focus-visible {
         background: #653325;
@@ -143,7 +151,7 @@
     </style>
   </head>
   <body>
-    <main>
+    <main><div id="edge" hidden></div>
       <div id="info" hidden>
         <span id="name"></span><span id="count"></span
         ><span id="moon" title="Deliver before midnight"

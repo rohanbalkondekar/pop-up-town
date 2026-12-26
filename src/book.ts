@@ -117,15 +117,10 @@ const pageMap = paint(1024, 1360, (c) => {
   c.strokeStyle = '#b18142'
   c.lineWidth = 2
   for (const d of [50, 60]) c.strokeRect(d + 12, d, 1024 - 2 * d - 12, 1360 - 2 * d)
-  for (let j = 0; j < 34; j++) {
-    let x = 102
-    while (x < 875) {
-      let w = 12 + random() * 74
-      c.fillStyle = 'rgba(96,46,14,' + (0.052 + random() * 0.069) + ')'
-      c.fillRect(x, 103 + j * 35, w, 3)
-      x += w + 13
-    }
-  }
+  const story=['When the library grew quiet, the little postman took to the air.', 'One light at a time, a town appeared beside the sleeping river.', 'In the eaves, a sparrow waited for a letter from the moon.', 'The clock looked down to see a red wing sailing over its hands.']
+  c.font='italic 23px Georgia'
+  c.fillStyle='rgba(100,49,15,.214)'
+  for(let j=0;j<34;j++)c.fillText(story[j%4],99,116+j*35,824)
   for (let j = 0; j < 14500; j++) {
     let x = random() * 1024,
       y = random() * 1360
@@ -140,6 +135,9 @@ const pageMap = paint(1024, 1360, (c) => {
 })
 const red = matte(0x992a1f),
   paper = matte(0xffffff, pageMap)
+const reverse=pageMap.clone()
+reverse.repeat.x=-1;reverse.offset.x=1
+const verso=matte(0xffffff,reverse)
 const binding = group(world, 0, 0.58, 0)
 export const left = group(binding)
 export const pane = group(left, -1.67, -0.58, 0)
@@ -167,7 +165,7 @@ for (const side of [-1, 1]) {
       0.038,
       4.39 + random() * 0.035,
     )
-  const top = solid(base, new T.PlaneGeometry(3.24, 4.4), paper, side * 1.62, -0.019, 0)
+  const top = solid(base, new T.PlaneGeometry(3.24, 4.4), side<0?verso:paper, side * 1.62, -0.019, 0)
   top.rotation.x = -PI / 2
   top.scale.x = side
 }

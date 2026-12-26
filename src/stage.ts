@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {
+  solid,
   world,
   model,
   v,
@@ -27,17 +28,17 @@ document.body.prepend(renderer.domElement)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 world.background = new T.Color(0x190f0c)
-world.fog = new T.FogExp2(0x200f0a, 0.026)
-const key = add(world, new T.DirectionalLight(0xffe0ae, 2.3), -4, 7, 3)
+world.fog = new T.FogExp2(0x241e2b, 0.026)
+const key = add(world, new T.DirectionalLight(0xffe8c7, 2.3), -4, 7, 3)
 key.castShadow = true
 Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 16 })
 key.shadow.mapSize.set(1536, 1536)
 key.shadow.bias = -0.00035
 key.shadow.normalBias = 0.009
 key.shadow.radius = 3
-add(world, new T.HemisphereLight(0xfff0dc, 0xffb179, 1.03))
-add(world, new T.PointLight(0xffa13e, 13, 6), -4.1, 2.53, -1.4)
-add(world, new T.PointLight(0xffcb8a, 21, 8), 2, 4, -2)
+add(world, new T.HemisphereLight(0xe0edff, 0xbfb7c0, 1.24))
+add(world, new T.PointLight(0xffb157, 7, 6), -4.1, 2.53, -1.4)
+add(world, new T.PointLight(0xffcf9c, 17, 8), 2, 4, -2)
 const target = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1), samples: 4 })
 const post = new T.Scene(),
   ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -46,6 +47,7 @@ const effects = new T.ShaderMaterial({
     sceneMap: { value: target.texture },
     depth: { value: target.depthTexture },
     size: { value: new T.Vector2() },
+    near: { value: .36 },
     focus: { value: 10 },
     quality: { value: 1 },
   },
@@ -54,9 +56,9 @@ const effects = new T.ShaderMaterial({
   fragmentShader: `
  uniform sampler2D sceneMap,depth;
  uniform vec2 size;
- uniform float focus,quality;
+ uniform float focus,quality,near;
  varying vec2 st;
- float distanceAt(vec2 p){return .36*35./(35.-texture2D(depth,p).x*34.64);}
+ float distanceAt(vec2 p){return near*35./(35.-texture2D(depth,p).x*(35.-near));}
  void main(){
  vec3 base=texture2D(sceneMap,st).rgb;
  float z=distanceAt(st);
@@ -114,6 +116,7 @@ export function draw(focus: number, dt: number) {
     target.samples = 0
     resize()
   }
+  effects.uniforms.near.value=camera.near
   effects.uniforms.focus.value = focus
   renderer.setRenderTarget(target)
   renderer.render(world, camera)
@@ -140,14 +143,34 @@ export function room(a: Assets) {
   const shelves = model(world, a.room)
   shelves.castShadow = false
   shelves.material.color.setHex(0x84665f)
-  const lamp = model(world, a.lamp, -4.25, 0, -1.94)
-  glow(lamp, 0, 2.805, 0.84, 3.6, 0xffac46, 0.67)
-  glow(lamp, 0, 2.92, 0.92, 1.6, 0xffdd80, 0.9)
-  shade(world, -4.25, 0.01, -1.94, 3.8, 3.4)
+  const lamp=group(world,-4.25,0,-1.94)
+  const brass=new T.MeshStandardMaterial({color:0xb07a39,roughness:.37,metalness:.46})
+  const enamel=new T.MeshStandardMaterial({color:0x164c3d,roughness:.26,metalness:.14,side:T.DoubleSide})
+  function lathe(points:number[][],material:T.Material){
+    solid(lamp,new T.LatheGeometry(points.map(([x,y])=>new T.Vector2(x,y)),80),material)
+  }
+  lathe([[.001,.01],[.78,.01],[.84,.08],[.79,.15],[.49,.24],[.23,.34],[.095,.46],[.077,2.68],[.13,2.77],[.13,3.02]],brass)
+  lathe([[1.12,2.97],[1.137,3.02],[1.11,3.08],[.94,3.165],[.57,3.76],[.41,3.91],[.14,4.03],[.01,4.04]],enamel)
+  lathe([[1.116,2.946],[1.14,2.962],[1.135,2.998],[1.117,3.012]],brass)
+  solid(lamp,new T.SphereGeometry(.11,20,12),brass,0,4.078,0)
+  solid(lamp,new T.CylinderGeometry(1.114,1.114,.016,72),new T.MeshBasicMaterial({color:0xffeaad}),0,2.958,0)
+  glow(lamp,0,2.84,0,2.95,0xffb456,.48)
+  const surround=group(world)
+  for(let j=1;j<4;j++){
+    const side=group(surround);side.rotation.y=j*PI/2
+    const shelf=add(side,new T.Mesh(a.room,shelves.material),0,0,-1.5)
+    shelf.scale.x=.76
+    for(let i=-8;i<=8;i++){
+      const y=2.67+.58*cos(i*.67)+j*.18
+      glow(side,i*.86,y,-6.73,.25,0xffca76,1.35,disc)
+      glow(side,i*.86,y,-6.73,1.07,0xff9131,.53)
+    }
+  }
+    shade(world, -4.25, 0.01, -1.94, 3.8, 3.4)
   const stack = model(world, a.stack, 5, 0, -1.9)
   stack.rotation.y = -0.28
-  model(world, a.pen, -3.47, 0.11, 3.2).rotation.y = -0.64
-  model(world, a.letter, 3.32, 0.03, 3.21).rotation.y = 0.36
+  const pen=model(world, a.pen, -3.47, 0.11, 3.2);pen.rotation.y = -0.64
+  const letter=model(world, a.letter, 3.32, 0.03, 3.21);letter.rotation.y = 0.36
   const bot = group(world, -3.99, 0, 1.44)
   model(bot, a.bot)
   const eyes = model(bot, a.eyes)
@@ -194,15 +217,21 @@ export function room(a: Assets) {
     cheer: number,
     portrait: number,
     open: number,
+    blend:number,
     night: number,
   ) => {
+    surround.visible=blend>.55
     key.intensity = 2.3 - night * 1.67
     motes.position.y = 0.23 * sin(time * 0.21)
     motes.position.x = 0.19 * cos(time * 0.43)
-    bot.position.x = -3.99 + portrait * 2.49 + clamp(1 - open * 1.42) * (2.71 - portrait * 1.02)
-    bot.position.z = 1.44 + portrait * 1.88
-    bot.scale.setScalar(0.93 - portrait * 0.09)
-    bot.rotation.y = -0.17
+    const framed=portrait*(1-blend)
+    lamp.position.set(-4.25+framed*1.26,0,-1.94-framed*1.43)
+    pen.position.set(-3.47+framed*3.19,.101,3.2+framed*2.34)
+    letter.position.set(3.32-framed*2.04,.031,3.21+framed*1.23)
+    bot.position.x = -3.99 +framed*2.4+clamp(1-open*1.42)*(2.71-framed*1.86)-blend*.79
+    bot.position.z = 1.44 + framed*2.75
+    bot.scale.setScalar(.93+.55*blend+.32*framed)
+    bot.rotation.y = -.17+blend*(1.05+.15*Math.atan2(plane.x-bot.position.x,plane.z-bot.position.z))
     bot.rotation.z = 0.09 * cheer
     bot.position.y = cheer * 0.097 + 0.29 * sin(PI * clamp(open * 1.42))
     footShade.position.set(bot.position.x, 0.014, bot.position.z)

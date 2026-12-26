@@ -197,7 +197,8 @@ export function model(p: T.Object3D, geo: T.BufferGeometry, x = 0, y = 0, z = 0,
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
- if(k==1.)diffuseColor.rgb=vec3(.028,.019,.013);
+ if(k==1.)diffuseColor.rgb=vec3(.023,.033,.046)+.031*max(0.,vNormal.y);
+ if(score>0.) diffuseColor.rgb*=.963+.037*fract(sin(dot(floor(local.xy*370.),vec2(41.2,29.8)))*1323.23);
  if(score>0.)diffuseColor.rgb*=.83+.17*smoothstep(0.,.013,abs(local.y-score));
  `,
         )
@@ -208,7 +209,11 @@ export function model(p: T.Object3D, geo: T.BufferGeometry, x = 0, y = 0, z = 0,
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
- if(k==1.)totalEmissiveRadiance=vec3(4.,1.7,.39)*lit;
+ if(k==1.) {
+ float cloth=smoothstep(.18,.48,abs(fract((local.x+local.z)*4.2)-.5));
+ float pleats=.8+.2*sin(local.x*156.+local.y*5.);
+ totalEmissiveRadiance=vec3(3.8,1.52,.35)*lit*mix(1.,pleats*.39,cloth);
+ }
  if(k==2.)totalEmissiveRadiance=diffuseColor.rgb*3.;
  totalEmissiveRadiance+=lit*vec3(.34,.092,.008)*diffuseColor.rgb;`,
         )

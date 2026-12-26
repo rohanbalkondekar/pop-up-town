@@ -2,6 +2,8 @@
 
 Fly a red paper plane through a book at bedtime. Light six houses, collect six lines of poetry and deliver the last seven letters between moving clock hands.
 
+**[Play it in your browser](https://rohanbalkondekar.github.io/pop-up-town/)** · [Prompts and build transcript](TRANSCRIPT.md)
+
 ## Play
 
 After each page unfolds, the camera sweeps down behind the plane. Point at the gold rings with the mouse or tap or drag with one thumb. With the arrow keys or WASD, steer left, right, up and down. Follow the gold stars to the sealed envelope. An arrow points to targets around corners.

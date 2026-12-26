@@ -33,7 +33,7 @@ export function town(a:Assets){
  ]){
  const o=card(a['house'+id],x,z,h,[0,0,.14,.21,.41,.34,.28][id],yaw)
  if(id===1)o.scale.setScalar(.89)
- const pos=v(x+sin(yaw)*d,.56+wy,z+d+.31)
+ const pos=v(x+sin(yaw)*d,.56+wy,z+d+.46)
  const light=glow(root,x+sin(yaw)*d,wy,z+d+.147,1.65,0xff9f29)
  const spill=add(root,new T.Mesh(new T.PlaneGeometry(2.2,1.53),new T.MeshBasicMaterial({map:light.material.map,color:0xff991e,transparent:true,depthWrite:false,blending:T.AdditiveBlending})),x,.015,z+d+.18)
  spill.rotation.x=-PI/2
@@ -44,6 +44,6 @@ export function town(a:Assets){
  card(a[i?'Evergreen.'+String(i).padStart(3,'0'):'Evergreen'],x,z,h*.53,.12+i*.047)
  shade(root,x,.006,z,h*.72,h*.75)
  }
- page.obstacles.push({x:0,y:3.89,r:.37},{x:-1.41,y:2.56,r:.3},{x:1.36,y:2.18,r:.3})
+ page.obstacles.push({x:0,y:3.89,r:.285},{x:-1.41,y:2.56,r:.216},{x:1.36,y:2.18,r:.216})
  return page
 }

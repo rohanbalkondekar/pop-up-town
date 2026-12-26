@@ -102,7 +102,7 @@ export function room(a:Assets){
  const bot=group(world,-3.99,0,1.44)
  model(bot,a.bot)
  const eyes=model(bot,a.eyes)
- shade(world,-3.95,.014,1.44,2.25,1.84)
+ const footShade=shade(world,-3.95,.014,1.44,2.25,1.84)
  for(let j=0;j<3;j++){
  const pts=[]
  for(let i=0;i<24;i++){
@@ -120,11 +120,12 @@ export function room(a:Assets){
  const motes=add(world,new T.Points(new T.BufferGeometry().setFromPoints(dust),new T.PointsMaterial({color:0xffce78,size:.023,map:disc,transparent:true,opacity:.68,depthWrite:false,blending:T.AdditiveBlending})))
  return (time:number,plane:T.Vector3,cheer:number,portrait:number,open:number)=>{
  motes.position.y=.23*sin(time*.21);motes.position.x=.19*cos(time*.43)
- bot.position.x=-3.99+portrait*.95+clamp(1-open*1.42)*2.71
- bot.position.z=1.44+portrait*1.32
- bot.scale.setScalar(.93)
+ bot.position.x=-3.99+portrait*2.49+clamp(1-open*1.42)*(2.71-portrait*1.02)
+ bot.position.z=1.44+portrait*1.88
+ bot.scale.setScalar(.93-portrait*.09)
  bot.rotation.y=-.17;bot.rotation.z=.09*cheer
  bot.position.y=cheer*.097+.29*sin(PI*clamp(open*1.42))
+ footShade.position.set(bot.position.x,.014,bot.position.z)
  eyes.position.set(.158+.01*clamp(plane.x,-3,3),1.144+plane.y*.014,.417)
  eyes.rotation.set(.114,.41,-.148);eyes.scale.y=.08+.92*clamp((time%4.35-.07)**2*240)*(1-cheer*.6)
  }

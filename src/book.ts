@@ -106,7 +106,7 @@ const cover = paint(1024, 1360, (c) => {
   c.resetTransform()
   grain(c, 1024, 1360, 37)
 })
-const pageMap = paint(1024, 1360, (c) => {
+export const pageMap = paint(1024, 1360, (c) => {
   const g = c.createLinearGradient(0, 0, 1024, 0)
   g.addColorStop(0, '#956140')
   g.addColorStop(0.061, '#ecd09b')

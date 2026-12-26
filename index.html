@@ -100,6 +100,42 @@
         align-items: center;
         gap: 13px;
         height: 42px;
+        text-shadow:
+          0 1px 3px #301504,
+          0 1px 7px #301504,
+          0 0 15px #301504;
+      }
+      #stars,
+      #result {
+        color: #ffda80;
+        font: normal 17px Georgia;
+        white-space: nowrap;
+      }
+      #result {
+        position: absolute;
+        top: 17%;
+        width: 100%;
+        text-align: center;
+        font-size: clamp(24px, 4vw, 36px);
+        text-shadow:
+          0 2px 6px #321600,
+          0 0 13px #f69742;
+      }
+      @media (orientation: landscape) {
+        #result {
+          top: 7%;
+        }
+      }
+      @media (max-width: 480px) {
+        #info {
+          gap: 7px;
+          font-size: 16px;
+        }
+        #stars,
+        #count {
+          font-size: 14px;
+          letter-spacing: 0;
+        }
       }
       #moon {
         display: flex;
@@ -181,7 +217,7 @@
     <main>
       <div id="edge" hidden></div>
       <div id="info" hidden>
-        <span id="name"></span><span id="count"></span
+        <span id="name"></span><span id="count"></span><span id="stars"></span
         ><span id="moon" title="Deliver before midnight"
           ><svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="10" opacity=".25" />
@@ -208,6 +244,7 @@
           </svg>
         </button>
       </nav>
+      <div id="result" hidden></div>
       <div id="hint" role="status"></div>
       <button id="again" hidden>Play again</button>
     </main>

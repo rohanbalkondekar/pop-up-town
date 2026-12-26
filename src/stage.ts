@@ -306,7 +306,8 @@ export function room(a: Assets) {
     bot.scale.setScalar(0.93 + 0.55 * blend + 0.32 * framed - closed * 0.22)
     bot.rotation.y =
       -0.17 + blend * (1.05 + 0.15 * Math.atan2(plane.x - bot.position.x, plane.z - bot.position.z))
-    bot.rotation.z = 0.09 * cheer
+    const lean = blend * clamp((5.6 - plane.distanceTo(bot.position)) / 3.8)
+    bot.rotation.z = 0.09 * cheer - 0.2 * lean
     bot.position.y = cheer * 0.097 + 0.29 * sin(PI * clamp(open * 1.42))
     footShade.position.set(bot.position.x, 0.014, bot.position.z)
     eyes.position.set(0.158 + 0.01 * clamp(plane.x, -3, 3), 1.144 + plane.y * 0.014, 0.417)

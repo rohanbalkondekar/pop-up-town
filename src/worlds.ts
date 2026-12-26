@@ -1,3 +1,4 @@
+import { scenery, clockBack } from './scenery'
 import { street } from './street'
 import * as T from 'three'
 import {
@@ -42,7 +43,16 @@ export function chapter() {
       o.fold.value = angle
     }
   }
-  return { root, detail, cards, destinations, obstacles, card, animate }
+  return {
+    root,
+    detail,
+    cards,
+    destinations,
+    obstacles,
+    card,
+    animate,
+    extras: (_time: number, _leaving: boolean, _clock: number) => {},
+  }
 }
 export type Chapter = ReturnType<typeof chapter>
 export function town(a: Assets) {
@@ -116,6 +126,7 @@ export function town(a: Assets) {
     { x: -1.41, y: 2.56, r: 0.216 },
     { x: 1.36, y: 2.18, r: 0.216 },
   )
+  scenery(page, a, 0)
   return page
 }
 
@@ -294,6 +305,7 @@ export function tree(a: Assets) {
     { x: 1.3, y: 2.86, r: 0.19 },
     { x: 0.15, y: 2.91, r: 0.17 },
   )
+  scenery(page, a, 1)
   return page
 }
 
@@ -358,6 +370,7 @@ export function clocks(a: Assets) {
     const dial = model(pivot, a['clock' + i])
     const hands = group(pivot, 0, h)
     hands.rotation.x = -0.13
+    clockBack(hands, r)
     const short = model(hands, a['Hour' + i], 0, 0, r * 0.225)
     const long = model(hands, a['Second' + i], 0, 0, r * (i === 0 ? 0.35 : 0.28))
     const light = glow(hands, 0, 0, 0.42 * r, r * 3.95, 0xffb132, 0)
@@ -414,5 +427,6 @@ export function clocks(a: Assets) {
       wheel.rotation.z = (time * (i % 2 ? 1 : -1) * (reduced ? 0.1 : 0.53)) / r
     }
   }
+  scenery(page, a, 2)
   return page
 }

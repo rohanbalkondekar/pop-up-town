@@ -15,6 +15,8 @@ import {
   disc,
   type Assets,
 } from './art'
+import { star } from './stars'
+import { cue } from './sound'
 import { camera, overlay } from './stage'
 import { courses, glide } from './course'
 import type { Chapter } from './worlds'
@@ -88,13 +90,15 @@ export function flight(a: Assets) {
   plane.material.emissive.setRGB(0.27, 0.018, 0.005)
   const halo = glow(rig, 0, 0, -0.11, 1.04, 0xff7b32, 0.38)
   const ring = group(world)
+  const outline = group(ring)
+  const prize = star(ring, 0.295)
   const rim = solid(
-    ring,
+    outline,
     new T.TorusGeometry(0.242, 0.021, 8, 54),
     new T.MeshBasicMaterial({ color: 0xffe392 }),
   )
   rim.castShadow = false
-  solid(ring, new T.TorusGeometry(0.295, 0.004, 5, 54), new T.MeshBasicMaterial({ color: 0xffcc52 }))
+  solid(outline, new T.TorusGeometry(0.295, 0.004, 5, 54), new T.MeshBasicMaterial({ color: 0xffcc52 }))
   glow(ring, 0, 0, 0.01, 1.43, 0xffaf26, 0.51)
   const jewel = group(ring)
   for (const r of [0, PI / 2]) {
@@ -160,7 +164,15 @@ export function flight(a: Assets) {
   reading.renderOrder = 100
   reading.castShadow = false
   reading.frustumCulled = false
-  let readTime = 0
+  let readTime = 0,
+    stars = 0,
+    shine = 0
+  const confetti = Array.from({ length: 9 }, () => star(world, 0.027))
+  function collect() {
+    stars++
+    shine = 0.7
+    cue('bell', 0.39, 1.24 + stars * 0.046)
+  }
   function reset(p: Chapter, route: number[][][], level: number, reduced: boolean) {
     route3d = undefined
     if (!reduced && courses[level]) {
@@ -168,6 +180,8 @@ export function flight(a: Assets) {
       route3d = cache.get(p)!
       route3d.reset()
     }
+    stars = shine = 0
+    for (const piece of confetti) piece.visible = false
     deliveries.length = 0
     reading.visible = false
     readTime = 0
@@ -215,6 +229,7 @@ export function flight(a: Assets) {
     const dir = (...codes: string[]) => Number(codes.some((code) => keys.has(code)))
     const x = dir('ArrowRight', 'KeyD') - dir('ArrowLeft', 'KeyA'),
       y = dir('ArrowUp', 'KeyW') - dir('ArrowDown', 'KeyS')
+    const bonus = () => !mailbox && (step === 0 || (step === 1 && index < 8 - path.length))
     if (ready && !done && lock <= 0) {
       wish.set(x, y, 0)
       if (aiming) {
@@ -250,7 +265,10 @@ export function flight(a: Assets) {
           step = 0
           lock = 0.54
           velocity.multiplyScalar(0.23)
-        } else step++
+        } else {
+          if (bonus() && reduced) collect()
+          step++
+        }
         const end = index >= page.destinations.length
         onHit(mailbox, end, mailbox ? page.destinations[index - 1].text : undefined)
         if (!end) target()
@@ -275,7 +293,9 @@ export function flight(a: Assets) {
     ring.position.copy(goal)
     ring.quaternion.copy(camera.quaternion)
     ring.scale.setScalar((mailbox ? 1.29 : 1) + 0.046 * mp * sin(time * 4))
-    jewel.visible = !mailbox
+    prize.visible = bonus()
+    outline.visible = !prize.visible
+    jewel.visible = !mailbox && !prize.visible
     mail.visible = mailbox
     mail.rotation.y = 0.12 * mp * sin(time * 3)
     const n = clamp(Math.floor(goal.distanceTo(pos) / 0.155), 2, dots.length)
@@ -318,9 +338,13 @@ export function flight(a: Assets) {
     )
     flash -= dt
     lock -= dt
-    r.advance(dt, active, steering, aiming ? pointer : undefined, (address, done) => {
+    r.advance(dt, active, steering, aiming ? pointer : undefined, (address, done, bonus) => {
       burst.copy(goal)
       flash = 0.46
+      if (bonus) {
+        collect()
+        return
+      }
       if (address !== undefined) {
         deliveries.push(address)
         index++
@@ -374,8 +398,27 @@ export function flight(a: Assets) {
     ring.position.copy(r.ringPosition)
     ring.quaternion.copy(camera.quaternion)
     ring.scale.setScalar(r.ringScale)
-    jewel.visible = !mailbox
+    prize.visible = r.gate.star
+    prize.rotation.z = 0.21 * sin(time * 3.52)
+    prize.rotation.y = 0.38 * cos(time * 3.15)
+    outline.visible = !prize.visible
+    jewel.visible = !mailbox && !prize.visible
     mail.visible = mailbox
+    shine = Math.max(0, shine - dt)
+    for (const [i, o] of confetti.entries()) {
+      o.visible = shine > 0
+      if (!o.visible) continue
+      const u = 1 - shine / 0.7,
+        a = i * 2.4 + u * 1.56
+      o.position
+        .set(cos(a) * 0.34 * u, sin(a) * 0.26 * u, 0.16 * u)
+        .applyQuaternion(camera.quaternion)
+        .add(pos)
+      o.quaternion.copy(camera.quaternion)
+      o.rotateZ(a + u * 4)
+      o.scale.setScalar(0.034 * sin(PI * u))
+    }
+    halo.material.opacity += shine * 0.9
     for (const [i, dot] of dots.entries()) {
       const d = r.distance + 0.22 + i * 0.132 + ((time * 0.19) % 0.132)
       dot.visible = ring.visible && d < r.gate.d - 0.19
@@ -431,6 +474,9 @@ export function flight(a: Assets) {
     leave,
     pos,
     goal,
+    get stars() {
+      return stars
+    },
     get count() {
       return index
     },

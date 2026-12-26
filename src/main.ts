@@ -1,3 +1,4 @@
+import { garland } from './stars'
 import { sin, mix, smooth, clamp, load, v } from './art'
 import { draw, room, camera, renderer } from './stage'
 import { animateBook } from './book'
@@ -16,6 +17,9 @@ const otherPages = Promise.all([load('tree'), load('clocks')]).then(([branches, 
 })
 const routes = [townRoutes, treeRoutes, clockRoutes]
 const pilot = flight(assets)
+const lightStars = garland()
+let priorStars = 0,
+  shownStars = -1
 const params = new URLSearchParams(location.search)
 const debug = import.meta.env.DEV && params.has('debug')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -38,6 +42,8 @@ const titles = ['The Town', 'The Tree', 'The Clocks']
 function begin(which: number, intro = true) {
   hush()
   if (!which) elapsedFlight = 0
+  priorStars = which === level + 1 && phase === 'turn' ? priorStars + pilot.stars : 0
+  shownStars = -1
   level = which
   page = chapters[level]
   time = 0
@@ -167,10 +173,18 @@ function step(dt: number) {
   const chase = pilot.chaseRoute && ready
   const blend = chase ? (phase === 'fly' ? smooth(time / 2.18) : 1 - smooth((time - 0.68) / 2.25)) : 0
   page.detail.visible = !!chase && blend > 0.2
+  if (page.detail.visible) page.extras(time, phase === 'lit', clock)
   const focus = chase
     ? pilot.chase(dt, clock, blend, phase === 'fly' && time > 2.18, hit)
     : camera.position.distanceTo(center)
   if (!chase) pilot.update(dt, clock, ready, reduced, page.obstacles, hit)
+  lightStars(pilot.stars, level, pop, reduced ? 0 : clock, reduced)
+  if (shownStars !== pilot.stars) {
+    shownStars = pilot.stars
+    el('stars').textContent = '★ ' + shownStars
+    el('result').textContent = '★ ' + (priorStars + shownStars) + ' / 24'
+  }
+  el('result').hidden = phase !== 'end'
   const launch = smooth((pop - 0.55) / 0.45)
   if (!reduced) {
     if ((phase === 'opening' || phase === 'rise') && launch > 0) pilot.enter(launch)
@@ -200,8 +214,8 @@ function step(dt: number) {
       : phase === 'fly' && !pilot.started
         ? level === 0
           ? matchMedia('(pointer:coarse)').matches
-            ? 'Drag to follow the gold'
-            : 'Follow the gold · Mouse or arrows'
+            ? 'Drag to catch stars'
+            : 'Catch stars · Mouse or arrows'
           : level === 1
             ? 'Find the verses'
             : 'Slip past the hands'
@@ -247,6 +261,10 @@ if (debug) {
           level,
           time,
           count: pilot.count,
+          stars: pilot.stars,
+          bonus: chase?.gate.star,
+          total: priorStars + pilot.stars,
+
           recipients: pilot.recipients,
           step: pilot.step,
           bumps: pilot.bumps,
